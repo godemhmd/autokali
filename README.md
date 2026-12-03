@@ -7,9 +7,9 @@
 **وكيل ذكاء اصطناعي هجين ومفتوح المصدر لأتمتة الفحص الأمني وتدقيق الأنظمة في بيئة كالي لينكس**  
 *A hybrid, context-aware CLI AI agent for Kali Linux supporting both ultra-fast Cloud APIs (Groq/Gemini) and local Ollama models.*
 
-![Version](https://shields.io)
-![Python](https://shields.io)
-![Kali Linux](https://shields.io)
+![Version](https://img.shields.io/badge/Version-2.0.0-red?style=for-the-badge)
+![Python](https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python)
+![Kali Linux](https://img.shields.io/badge/Kali_Linux-Supported-557C94?style=for-the-badge&logo=kalilinux)
 
 </div>
 
@@ -25,7 +25,7 @@
 
 ## ⚡ التثبيت والاستخدام السريع | Quick Setup
 ```bash
-git clone https://github.com
+git clone https://github.com/godemhmd/autokali.git
 cd autokali
 pip install -e . --break-system-packages
 autokali-index
