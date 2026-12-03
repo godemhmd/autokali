@@ -1,35 +1,38 @@
 <div align="center">
 
+# 🛡️ AutoKali v2.0 - Hybrid Autonomous AI Security Agent
+
 <img src="banner.png" alt="AutoKali Banner" width="100%">
 
-# 🛡️ AutoKali - Autonomous AI Security Auditing Agent
+**وكيل ذكاء اصطناعي هجين ومفتوح المصدر لأتمتة الفحص الأمني وتدقيق الأنظمة في بيئة كالي لينكس**  
+*A hybrid, context-aware CLI AI agent for Kali Linux supporting both ultra-fast Cloud APIs (Groq/Gemini) and local Ollama models.*
 
-**وكيل ذكاء اصطناعي مستقل ومفتوح المصدر لأتمتة الفحص الأمني وتدقيق الأنظمة محلياً في بيئة كالي لينكس**  
-*An autonomous, context-aware CLI AI agent designed for Kali Linux to automate security auditing locally.*
-
+![Version](https://shields.io)
 ![Python](https://shields.io)
 ![Kali Linux](https://shields.io)
-![AI Engine](https://shields.io)
 
 </div>
 
 ---
 
-## 📖 نظرة عامة | Overview
-تربط أداة **AutoKali** نماذج الذكاء الاصطناعي المحلية (عبر **Ollama**) بأدوات الأمن السيبراني في **Kali Linux** لصياغة الأوامر وتنفيذها وتوثيقها محلياً دون اتصال سحابي.
+## ✨ ما الجديد في الإصدار الثاني (v2.0.0)؟
+* **محرك هجين (Hybrid AI Engine):** يدعم الاتصال السحابي فائق السرعة ومجاني الاستخدام عبر **Groq** و **Google Gemini** (بدون الحاجة لتحميل نماذج ضخمة)، بالإضافة إلى التشغيل المحلي الكامل عبر **Ollama**.
+* **لوحة تحكم تفاعلية (Interactive Dashboard):** قائمة منظمة لاختيار وضع الفحص، عمق التدقيق (سريع أو شامل)، والتحكم في سرعة الطلبات (Rate Limiting).
+* **الفحص المتعدد والواسع (Batch & Wide-Scope Mode):** فحص قائمة كاملة من الأهداف من ملف نصي (`targets.txt`) أو نطاقات متعددة وتجميع تقاريرها في مجلد مخصص.
+* **استكمال الجلسات تلقائياً (Session Resume):** حفظ التقدم بعد كل مرحلة لاستئناف الفحص من نفس النقطة في حال انقطاع الاتصال.
 
 ---
 
-## 🧠 طريقة عمل الأداة (المعمارية) | How It Works
-تعمل الأداة عبر مراحل تشمل الاكتشاف التلقائي للأدوات، والتفكير المنطقي لاختيار الأوامر، والتنفيذ المحصّن، والتوثيق الفوري للتقارير بصيغة `Markdown`.
-
----
-
-## ⚡ التثبيت والاستخدام السريع | Quick Setup & Usage
-* **التثبيت السريع:** `git clone https://github.com && cd autokali && bash install.sh`
-* **التشغيل:** كتابة الأمر `autokali` في الطرفية.
+## ⚡ التثبيت والاستخدام السريع | Quick Setup
+```bash
+git clone https://github.com
+cd autokali
+pip install -e . --break-system-packages
+autokali-index
+autokali
+```
 
 ---
 
 ## ⚠️ إخلاء مسؤولية قانوني | Legal Disclaimer
-تم تطوير هذه الأداة لأغراض **التعليم والتدقيق الأمني المصرح به فقط**.
+تم تطوير هذه الأداة لأغراض **التعليم، التدقيق الأمني المصرح به، والاختبار داخل المختبرات الداخلية فقط**.
