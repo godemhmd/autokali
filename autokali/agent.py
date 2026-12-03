@@ -131,23 +131,38 @@ def is_safe_to_autorun(cmd, valid_tools):
     if any(bad in cmd_lower for bad in FORBIDDEN_PATTERNS):
         return False, "تم حظر الأمر لاحتوائه على رموز ربط أو أوامر تعديل نظام."
     parts = cmd.strip().split()
-    if not parts or parts[0] not in valid_tools:
-        return False, f"الأداة '{parts[0] if parts else ''}' غير مدرجة في قاعدة بيانات كالي."
+    if not parts:
+        return False, "أمر فارغ."
+    # التحقق من وجود الأداة في النظام حتى لو لم تكن مفهرسة
+    check = subprocess.run(["which", parts[0]], capture_output=True, text=True)
+    if check.returncode != 0:
+        return False, f"الأداة '{parts[0]}' غير مثبتة في النظام."
     return True, "آمن"
 
 def execute_command_auto(cmd, valid_tools):
     safe, reason = is_safe_to_autorun(cmd, valid_tools)
     if not safe:
-        return f"[حظر أمني تلقائي]: {reason}"
+        return f"[تنبيه النظام]: {reason}"
+    safe_env = {
+        **os.environ,
+        "DISPLAY": "",
+        "WAYLAND_DISPLAY": "",
+        "DEBIAN_FRONTEND": "noninteractive",
+        "SUDO_ASKPASS": "/bin/false"
+    }
     with console.status(f"[bold yellow]⚡ جاري التنفيذ: {cmd}[/bold yellow]", spinner="dots"):
         try:
-            res = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=300)
+            res = subprocess.run(
+                cmd, shell=True, stdin=subprocess.DEVNULL,
+                capture_output=True, text=True, timeout=300,
+                start_new_session=True, env=safe_env
+            )
             output = res.stdout if res.stdout else res.stderr
             return output[:4500] if output else "تم التنفيذ بنجاح بدون مخرجات."
         except subprocess.TimeoutExpired:
             return "[تنبيه]: انتهت المهلة (300 ثانية). انتقل لأداة أسرع."
         except Exception as e:
-            return f"خطأ أثناء التنفيذ: {str(e)}"
+            return f"خطأ أثناء التنفيذ: {str(e)}" 
 
 def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
     # تجميع الأدوات حسب المجالات السبعة
@@ -212,11 +227,10 @@ def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
 """
     res_tool = ask_ai_hybrid(prompt_tool, engine)
     chosen_tool = res_tool.get("tool", "").strip()
-    if chosen_tool not in tools_db:
-        return {"error": f"الأداة المختارة ({chosen_tool}) غير متوفرة في النظام."}
+    
 
     # المرحلة 3: قراءة كتيب الأداة المختارة وصياغة الأمر الدقيق
-    manual = tools_db[chosen_tool]["manual"]
+    manual = tools_db[chosen_tool]["manual"] if chosen_tool in tools_db else subprocess.run([chosen_tool, "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3).stdout[:3500]
     prompt_build = f"""
 اخترت أداة `{chosen_tool}` للسبب: {res_tool.get('reason')}
 الهدف: {target}
