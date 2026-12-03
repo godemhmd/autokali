@@ -11,7 +11,7 @@ CATEGORIES_KEYWORDS = {
     "1_Network_and_Ports": ["nmap", "masscan", "netdiscover", "arp", "ping", "traceroute", "hping", "unicornscan", "port", "network", "tcp", "udp", "scan"],
     "2_Web_Auditing": ["http", "web", "url", "dirb", "gobuster", "ffuf", "feroxbuster", "nikto", "wpscan", "whatweb", "sqlmap", "dalfox", "xss", "waf", "cms", "joomscan", "curl"],
     "3_OSINT_and_DNS": ["dns", "whois", "dig", "subfinder", "amass", "assetfinder", "harvester", "recon", "osint", "subdomain", "fierce", "dnsenum", "dnsrecon"],
-    "4_Vuln_and_Exploit": ["vuln", "exploit", "cve", "nuclei", "searchsploit", "msf", "metasploit", "commix", "xsstrike", "template"],
+    "4_Vuln_and_Exploit": ["vuln", "exploit", "cve", "nuclei", "searchsploit", "msf", "commix", "xsstrike", "template"],
     "5_SMB_and_Internal": ["smb", "enum4linux", "netexec", "crackmapexec", "ldap", "kerberos", "rpc", "nbtscan", "responder", "active directory", "snmp"],
     "6_SSL_and_Crypto": ["ssl", "tls", "cert", "testssl", "sslscan", "sslyze", "cipher", "crypto", "hashid", "hash-identifier"],
     "7_Auth_and_Wireless": ["hydra", "medusa", "john", "hashcat", "wifi", "wireless", "aircrack", "wifite", "reaver", "password", "brute", "wordlists", "cewl", "crunch"]
@@ -27,7 +27,14 @@ def classify_tool(name, summary):
 def get_tool_help(tool_name):
     for flag in ["--help", "-h"]:
         try:
-            res = subprocess.run([tool_name, flag], capture_output=True, text=True, timeout=4)
+            res = subprocess.run(
+                [tool_name, flag],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=2,
+                start_new_session=True
+            )
             output = res.stdout if res.stdout else res.stderr
             if output and len(output.strip()) > 30:
                 return output[:3500]
@@ -38,7 +45,13 @@ def get_tool_help(tool_name):
 def index_kali_tools():
     console.print("[bold cyan]🔍 جاري مسح وتصنيف جميع أدوات كالي لينكس إلى مجالات تخصصية...[/bold cyan]")
     search_paths = ["/usr/bin", "/usr/local/bin", "/usr/sbin"]
-    excluded = {"ls", "cp", "mv", "rm", "cat", "echo", "bash", "sh", "python3", "apt", "dpkg", "systemctl", "sudo", "su", "autokali", "autokali-index"}
+    excluded = {
+        "ls", "cp", "mv", "rm", "cat", "echo", "bash", "sh", "zsh", "python", "python3",
+        "apt", "apt-get", "dpkg", "systemctl", "sudo", "su", "autokali", "autokali-index",
+        "creddump7", "cachedump", "lsadump", "pwdump", "msfconsole", "msfdb", "setoolkit",
+        "wireshark", "burpsuite", "zaproxy", "maltego", "armitage", "ettercap", "kismet",
+        "vim", "nano", "less", "more", "man", "top", "htop", "tmux", "screen", "ssh", "ftp"
+    }
     
     candidates = []
     for path in search_paths:
@@ -68,5 +81,8 @@ def index_kali_tools():
 
     console.print(f"[bold green]✔ تم فهرسة وتصنيف ({len(tools_db)}) أداة بالكامل في {DB_PATH}![/bold green]")
 
-if __name__ == "__main__":
+def main():
     index_kali_tools()
+
+if __name__ == "__main__":
+    main()
