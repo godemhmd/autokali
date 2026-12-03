@@ -209,15 +209,12 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
     desktop_path = os.path.join(os.path.expanduser("~"), "Desktop")
     if not os.path.exists(desktop_path):
         desktop_path = os.path.expanduser("~")
-    
     if folder_name:
         desktop_path = os.path.join(desktop_path, folder_name)
         os.makedirs(desktop_path, exist_ok=True)
-
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     clean_target = target.replace("http://", "").replace("https://", "").replace("/", "_").replace(":", "_")
     file_path = os.path.join(desktop_path, f"AutoKali_v2_{clean_target}_{timestamp}.md")
-    
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(f"# 🛡️ تقرير التدقيق الأمني الشامل (AutoKali v2.0)\n")
         f.write(f"- **الهدف المفحوص:** `{target}`\n")
@@ -226,6 +223,12 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
         f.write(f"{summary}\n\n")
         f.write("---\n## 2. سجل العمليات والأوامر المنفذة\n\n")
         for idx, item in enumerate(steps_log, 1):
+            f.write(f"### الخطوة {idx}: أداة `{item['tool']}`\n")
+            f.write(f"- **الأمر المنفذ:** `{item['command']}`\n")
+            f.write(f"- **سبب الاستخدام:** {item['reason']}\n")
+            f.write(f"- **شرح الخيارات (Flags):** {item['flags_info']}\n")
+            f.write(f"```text\n{item['output']}\n```\n\n")
+    console.print(Panel(f"[bold green]✔ تم حفظ التقرير في:[/bold green] [underline]{file_path}[/underline]", border_style="green"))
 
 def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder_name=None, resume_data=None):
     console.print(Panel(f"[bold white]بدء التدقيق على الهدف:[/bold white] [bold cyan]{target}[/bold cyan]", border_style="cyan"))
