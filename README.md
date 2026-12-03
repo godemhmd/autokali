@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="banner.png" alt="AutoKali Banner" width="100%">
+
 # 🛡️ AutoKali - Autonomous AI Security Auditing Agent
 
 **وكيل ذكاء اصطناعي مستقل ومفتوح المصدر لأتمتة الفحص الأمني وتدقيق الأنظمة محلياً في بيئة كالي لينكس**  
