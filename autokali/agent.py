@@ -70,7 +70,7 @@ def configure_ai_engine():
             api_key = Prompt.ask("[bold green]أدخل مفتاح Groq API (يبدأ بـ gsk_)[/bold green]").strip()
             config["groq_key"] = api_key
         save_json(CONFIG_PATH, config)
-        return {"type": "groq", "key": api_key, "model": "llama-3.3-70b-versatile"}
+        return {"type": "groq", "key": api_key, "model": "meta-llama/llama-3.3-70b-instruct:free"}
 
     elif engine_choice == "2":
         api_key = config.get("gemini_key", "")
