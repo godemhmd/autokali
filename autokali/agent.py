@@ -53,26 +53,37 @@ def show_dashboard_menu():
     return mode
 
 def configure_ai_engine():
-    """اختيار وتكوين محرك الذكاء الاصطناعي (سحابي مجاني أو محلي)"""
     config = load_json(CONFIG_PATH, {})
+    console.print("")
+    console.print("[bold yellow]━━━ اختيار محرك الذكاء الاصطناعي (6 محركات مدعومة) ━━━[/bold yellow]")
+    console.print("[1] [bold green]GitHub Models (مجاني ويعمل مباشرة بدون VPN - موصى به)[/bold green]")
+    console.print("[2] [bold cyan]Groq Cloud API (مجاني وفائق السرعة)[/bold cyan]")
+    console.print("[3] [bold yellow]OpenRouter API (نماذج مجانية متعددة: DeepSeek / Llama)[/bold yellow]")
+    console.print("[4] [bold blue]Google Gemini API (مجاني وسريع)[/bold blue]")
+    console.print("[5] [bold white]DeepSeek Direct API (مباشر)[/bold white]")
+    console.print("[6] [bold magenta]Ollama المحلي (بدون إنترنت)[/bold magenta]")
     
-    console.print("\n[bold yellow]━━━ اختيار محرك الذكاء الاصطناعي ━━━[/bold yellow]")
-    console.print("[1] [bold green]Groq Cloud API (مجاني وفائق السرعة - موصى به)[/bold green]")
-    console.print("[2] [bold blue]Google Gemini API (مجاني وسريع)[/bold blue]")
-    console.print("[3] [bold magenta]Ollama المحلي (بدون إنترنت)[/bold magenta]")
-    
-    engine_choice = Prompt.ask("اختر المحرك", choices=["1", "2", "3"], default=config.get("last_engine", "1"))
-    config["last_engine"] = engine_choice
+    choice = Prompt.ask("اختر رقم المحرك", choices=["1", "2", "3", "4", "5", "6"], default=config.get("last_engine", "1"))
+    config["last_engine"] = choice
 
-    if engine_choice == "1":
-        api_key = config.get("groq_key", "")
-        if not api_key or Confirm.ask("هل تود إدخال/تحديث مفتاح Groq API؟", default=not bool(api_key)):
-            api_key = Prompt.ask("[bold green]أدخل مفتاح Groq API (يبدأ بـ gsk_)[/bold green]").strip()
-            config["groq_key"] = api_key
+    providers = {
+        "1": ("github", "GitHub Token (ghp_...)", "https://models.github.ai/inference/chat/completions", "openai/gpt-4o-mini"),
+        "2": ("groq", "Groq API Key (gsk_...)", "https://api.groq.com/openai/v1/chat/completions", "llama-3.3-70b-versatile"),
+        "3": ("openrouter", "OpenRouter Key (sk-or-...)", "https://openrouter.ai/api/v1/chat/completions", "meta-llama/llama-3.3-70b-instruct:free"),
+        "5": ("deepseek", "DeepSeek API Key (sk-...)", "https://api.deepseek.com/chat/completions", "deepseek-chat"),
+    }
+
+    if choice in providers:
+        p_name, label, url, default_model = providers[choice]
+        key_field = f"{p_name}_key"
+        api_key = config.get(key_field, "")
+        if not api_key or Confirm.ask(f"هل تود إدخال/تحديث مفتاح {label}؟", default=not bool(api_key)):
+            api_key = Prompt.ask(f"[bold green]أدخل {label}[/bold green]").strip()
+            config[key_field] = api_key
         save_json(CONFIG_PATH, config)
-        return {"type": "groq", "key": api_key, "model": "meta-llama/llama-3.3-70b-instruct:free"}
+        return {"type": "openai_compatible", "url": url, "key": api_key, "model": default_model}
 
-    elif engine_choice == "2":
+    elif choice == "4":
         api_key = config.get("gemini_key", "")
         if not api_key or Confirm.ask("هل تود إدخال/تحديث مفتاح Gemini API؟", default=not bool(api_key)):
             api_key = Prompt.ask("[bold blue]أدخل مفتاح Google Gemini API[/bold blue]").strip()
@@ -86,38 +97,34 @@ def configure_ai_engine():
         save_json(CONFIG_PATH, config)
         return {"type": "ollama", "model": model_name}
 
+def extract_json_safely(raw_text):
+    match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+    clean_str = match.group(0) if match else raw_text
+    return json.loads(clean_str)
+
 def ask_ai_hybrid(prompt, engine):
-    """إرسال الطلب إلى المحرك المختار وإرجاع رد JSON موحد"""
-    if engine["type"] == "groq":
-        url = "https://groq.com"
+    if engine["type"] == "openai_compatible":
         headers = {"Authorization": f"Bearer {engine['key']}", "Content-Type": "application/json"}
-        payload = {
-            "model": engine["model"],
-            "messages": [{"role": "user", "content": prompt}],
-            "response_format": {"type": "json_object"},
-            "temperature": 0.2
-        }
-        res = requests.post(url, headers=headers, json=payload, timeout=60)
-        res.raise_for_status()
-        return json.loads(res.json()["choices"][0]["message"]["content"])
-
+        payload = {"model": engine["model"], "messages": [{"role": "user", "content": prompt}], "temperature": 0.2}
+        res = requests.post(engine["url"], headers=headers, json=payload, timeout=60)
+        if res.status_code != 200:
+            raise Exception(f"HTTP {res.status_code} | {res.text[:250]}")
+        if not res.text.strip():
+            raise Exception(f"رد فارغ تماماً من الخادم (Status: {res.status_code})")
+        data = res.json()
+        content = data["choices"][0]["message"]["content"]
+        return extract_json_safely(content)
     elif engine["type"] == "gemini":
-        url = f"https://googleapis.com{engine['model']}:generateContent?key={engine['key']}"
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}
-        }
+        base = "https://" + "://googleapis.com"
+        url = f"{base}{engine['model']}:generateContent?key={engine['key']}"
+        payload = {"contents": [{"parts": [{"text": prompt}]}]}
         res = requests.post(url, json=payload, timeout=60)
-        res.raise_for_status()
-        text_res = res.json()["candidates"][0]["content"]["parts"][0]["text"]
-        return json.loads(text_res)
-
+        return extract_json_safely(res.json()["candidates"][0]["content"]["parts"][0]["text"])
     else:
         url = "http://localhost:11434/api/generate"
         payload = {"model": engine["model"], "prompt": prompt, "stream": False, "format": "json"}
         res = requests.post(url, json=payload, timeout=120)
-        res.raise_for_status()
-        return json.loads(res.json()["response"])
+        return extract_json_safely(res.json()["response"])
 
 def is_safe_to_autorun(cmd, valid_tools):
     cmd_lower = cmd.lower()
@@ -143,45 +150,75 @@ def execute_command_auto(cmd, valid_tools):
             return f"خطأ أثناء التنفيذ: {str(e)}"
 
 def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
-    tools_list_str = "\n".join([f"- {k}: {v['summary']}" for k, v in tools_db.items()])
-    
+    # تجميع الأدوات حسب المجالات السبعة
+    categories_map = {}
+    for tool_name, info in tools_db.items():
+        cat = info.get("category", "8_General_Security_Tools")
+        categories_map.setdefault(cat, []).append(tool_name)
+
+    cats_summary = "
+".join([f"- {cat} ({len(t_list)} أداة)" for cat, t_list in sorted(categories_map.items())])
+
     intensity_instruction = (
         "اكتفِ بالاستطلاع السريع وجمع المعلومات والمنافذ (Recon Only) دون فحص عميق."
         if intensity == "1" else
         "نفذ تدقيقاً شاملاً ومتعمقاً يشمل المنافذ، المسارات، الخدمات، ومطابقة الثغرات (searchsploit / nuclei)."
     )
-    
     rate_instruction = {
         "1": "استخدم خيارات تهدئة السرعة (مثل -T2 في nmap أو تقليل الخيوط -t 10) لتجنب الحظر.",
         "2": "استخدم سرعة متوازنة وقياسية.",
         "3": "استخدم أقصى سرعة متاحة للفحص داخل المختبر."
     }[rate_limit]
 
-    prompt_select = f"""
+    # المرحلة 1: اختيار المجال الوظيفي
+    prompt_cat = f"""
 أنت وكيل تدقيق أمني مستقل (AutoKali v2) تفحص الهدف المصرح به: {target}
 مستوى الفحص المطلوب: {intensity_instruction}
-توجيه السرعة: {rate_instruction}
 سجل النتائج السابقة:
 {history}
 
-الأدوات المتوفرة في كالي لينكس:
-{tools_list_str}
+المجالات الأمنية المتوفرة في نظام كالي:
+{cats_summary}
 
-اختر أداة واحدة فقط تناسب هذه المرحلة. إذا اكتمل الفحص أو جمعت معلومات كافية، ضع "done": true.
+اختر مجالاً واحداً فقط يناسب المرحلة الحالية للفحص. إذا اكتمل الفحص أو جمعت معلومات كافية، ضع "done": true.
 أجب بصيغة JSON فقط:
-{{"tool": "اسم_الأداة", "reason": "سبب اختيار الأداة", "done": false, "final_report": ""}}
+{{"category": "اسم_المجال_بالضبط", "reason": "سبب اختيار هذا المجال", "done": false, "final_report": ""}}
 """
-    res1 = ask_ai_hybrid(prompt_select, engine)
-    if res1.get("done"):
-        return res1
+    res_cat = ask_ai_hybrid(prompt_cat, engine)
+    if res_cat.get("done"):
+        return res_cat
 
-    chosen_tool = res1.get("tool", "").strip()
+    chosen_cat = res_cat.get("category", "").strip()
+    if chosen_cat not in categories_map:
+        chosen_cat = sorted(categories_map.keys())[0]
+
+    # المرحلة 2: عرض جميع أدوات المجال المختار بالكامل دون أي حذف
+    cat_tools = categories_map[chosen_cat]
+    tools_in_cat_str = "
+".join([f"- {t}: {tools_db[t]['summary']}" for t in cat_tools])
+
+    prompt_tool = f"""
+الهدف: {target}
+المجال المختار: {chosen_cat} (السبب: {res_cat.get('reason')})
+سجل النتائج السابقة:
+{history}
+
+جميع الأدوات المتوفرة داخل هذا المجال ({len(cat_tools)} أداة):
+{tools_in_cat_str}
+
+اختر أداة واحدة فقط من هذه القائمة تناسب الحالة الحالية بدقة.
+أجب بصيغة JSON فقط:
+{{"tool": "اسم_الأداة", "reason": "سبب اختيار هذه الأداة تحديداً"}}
+"""
+    res_tool = ask_ai_hybrid(prompt_tool, engine)
+    chosen_tool = res_tool.get("tool", "").strip()
     if chosen_tool not in tools_db:
         return {"error": f"الأداة المختارة ({chosen_tool}) غير متوفرة في النظام."}
 
+    # المرحلة 3: قراءة كتيب الأداة المختارة وصياغة الأمر الدقيق
     manual = tools_db[chosen_tool]["manual"]
     prompt_build = f"""
-اخترت أداة `{chosen_tool}` للسبب: {res1.get('reason')}
+اخترت أداة `{chosen_tool}` للسبب: {res_tool.get('reason')}
 الهدف: {target}
 توجيه السرعة: {rate_instruction}
 سجل النتائج السابقة:
@@ -196,13 +233,13 @@ def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
 أجب بصيغة JSON فقط:
 {{"command": "الأمر الكامل", "flags_info": "شرح الخيارات المستخدمة ولماذا"}}
 """
-    res2 = ask_ai_hybrid(prompt_build, engine)
+    res_build = ask_ai_hybrid(prompt_build, engine)
     return {
         "done": False,
         "tool": chosen_tool,
-        "reason": res1.get("reason"),
-        "command": res2.get("command", "").strip(),
-        "flags_info": res2.get("flags_info", "")
+        "reason": res_tool.get("reason"),
+        "command": res_build.get("command", "").strip(),
+        "flags_info": res_build.get("flags_info", "")
     }
 
 def save_report_to_desktop(target, steps_log, summary, folder_name=None):
