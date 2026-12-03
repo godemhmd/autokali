@@ -15,7 +15,7 @@ DB_PATH = os.path.join(os.path.expanduser("~"), ".kali_auto_db.json")
 CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".autokali_config.json")
 SESSION_PATH = os.path.join(os.path.expanduser("~"), ".autokali_session.json")
 
-FORBIDDEN_PATTERNS = [";", "&&", "||", "|", "`", "\$", ">", "<", "rm ", "mkfs", "dd ", "chmod", "chown", "wget ", "curl -o", "mv ", "cp "]
+FORBIDDEN_PATTERNS = [";", "&&", "||", "|", "`", "\\$", ">", "<", "rm ", "mkfs", "dd ", "chmod", "chown", "wget ", "curl -o", "mv ", "cp "]
 
 def load_json(path, default=None):
     if os.path.exists(path):
@@ -227,3 +227,116 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
         f.write("---\n## 2. سجل العمليات والأوامر المنفذة\n\n")
         for idx, item in enumerate(steps_log, 1):
 
+def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder_name=None, resume_data=None):
+    console.print(Panel(f"[bold white]بدء التدقيق على الهدف:[/bold white] [bold cyan]{target}[/bold cyan]", border_style="cyan"))
+    history = resume_data["history"] if resume_data else f"بدء الفحص على الهدف: {target}\n"
+    executed_cmds = set(resume_data["executed_cmds"]) if resume_data else set()
+    steps_log = resume_data["steps_log"] if resume_data else []
+    start_step = resume_data["step"] if resume_data else 0
+    final_summary = "اكتملت خطوات الفحص المحددة."
+
+    for step in range(start_step, 12):
+        console.print(f"\n[bold magenta]━━━ المرحلة {step + 1} ({target}) ━━━[/bold magenta]")
+        save_json(SESSION_PATH, {
+            "target": target, "history": history, "executed_cmds": list(executed_cmds),
+            "steps_log": steps_log, "step": step, "intensity": intensity, "rate_limit": rate_limit
+        })
+        try:
+            with console.status("[bold cyan]الوكيل الذكي يحلل المعطيات ويقرر الخطوة التالية...[/bold cyan]"):
+                decision = decide_next_step(tools_db, target, history, intensity, rate_limit, engine)
+        except Exception as e:
+            console.print(f"[bold red]خطأ في الاتصال بمحرك الذكاء الاصطناعي: {e}[/bold red]")
+            break
+
+        if "error" in decision:
+            console.print(f"[red]{decision['error']}[/red]")
+            history += f"\nتنبيه: {decision['error']}. اختر أداة متوفرة فقط.\n"
+            continue
+
+        if decision.get("done"):
+            final_summary = decision.get("final_report", "تم إكمال التدقيق بنجاح.")
+            console.print("\n[bold green]★ اكتمل التدقيق على هذا الهدف بنجاح![/bold green]")
+            break
+
+        cmd = decision["command"]
+        if cmd in executed_cmds:
+            history += f"\nتم تنفيذ '{cmd}' مسبقاً. انتقل لأداة أو مرحلة مختلفة.\n"
+            continue
+
+        console.print(Panel(
+            f"[bold cyan]الأداة:[/bold cyan] {decision['tool']}\n"
+            f"[bold yellow]السبب:[/bold yellow] {decision['reason']}\n"
+            f"[bold white]الخيارات:[/bold white] {decision['flags_info']}\n"
+            f"[bold green]الأمر:[/bold green] [white on black] {cmd} [/white on black]",
+            title="[bold blue]قرار الوكيل[/bold blue]",
+            border_style="blue"
+        ))
+
+        executed_cmds.add(cmd)
+        output = execute_command_auto(cmd, tools_db.keys())
+        console.print(f"[dim]{output[:350]}...[/dim]")
+        history += f"\nالأداة: {decision['tool']}\nالأمر: {cmd}\nالنتيجة:\n{output}\n"
+        steps_log.append({
+            "tool": decision["tool"], "command": cmd,
+            "reason": decision["reason"], "flags_info": decision["flags_info"], "output": output
+        })
+
+    save_report_to_desktop(target, steps_log, final_summary, folder_name)
+    if os.path.exists(SESSION_PATH):
+        os.remove(SESSION_PATH)
+
+def main():
+    tools_db = load_json(DB_PATH)
+    if not tools_db:
+        console.print("[bold red]يرجى تشغيل (autokali-index) أولاً لفهرسة أدوات كالي![/bold red]")
+        return
+
+    show_banner(len(tools_db))
+    mode = show_dashboard_menu()
+
+    if mode == "4":
+        os.system("autokali-index")
+        return
+
+    engine = configure_ai_engine()
+
+    if mode == "3":
+        session = load_json(SESSION_PATH)
+        if not session:
+            console.print("[bold red]لا توجد جلسة سابقة محفوظة للاستكمال![/bold red]")
+            return
+        console.print(f"[bold green]✔ تم استرجاع الجلسة للهدف: {session['target']} من المرحلة {session['step'] + 1}[/bold green]")
+        run_audit_for_target(session["target"], tools_db, session["intensity"], session["rate_limit"], engine, resume_data=session)
+        return
+
+    console.print("\n[bold yellow]━━━ إعدادات الفحص ━━━[/bold yellow]")
+    intensity = Prompt.ask("عمق التدقيق ([1] استطلاع سريع / [2] تدقيق شامل ومتعمق)", choices=["1", "2"], default="2")
+    rate_limit = Prompt.ask("سرعة الطلبات ([1] هادئ / [2] متوازن / [3] سريع)", choices=["1", "2", "3"], default="2")
+
+    if mode == "1":
+        target = Prompt.ask("\n[bold green]أدخل عنوان IP أو رابط الهدف[/bold green]").strip()
+        if target:
+            if not (target.startswith("127.") or target.startswith("192.168.") or target.startswith("10.")):
+                if not Confirm.ask("[bold red]تنبيه: الهدف خارج النطاق المحلي، هل تؤكد امتلاكك تصريحاً بفحصه؟[/bold red]"):
+                    return
+            run_audit_for_target(target, tools_db, intensity, rate_limit, engine)
+
+    elif mode == "2":
+        raw_input = Prompt.ask("\n[bold green]أدخل مسار ملف الأهداف (مثل targets.txt) أو قائمة أهداف مفصولة بفاصلة[/bold green]").strip()
+        targets = []
+        if os.path.isfile(raw_input):
+            with open(raw_input, "r") as f:
+                targets = [line.strip() for line in f if line.strip()]
+        else:
+            targets = [t.strip() for t in raw_input.split(",") if t.strip()]
+
+        if targets:
+            if not Confirm.ask(f"[bold red]سيتم فحص ({len(targets)}) هدف. هل تؤكد امتلاكك تصريحاً كاملاً لهذا النطاق؟[/bold red]"):
+                return
+            folder_name = f"AutoKali_Batch_{datetime.now().strftime('%Y%m%d_%H%M')}"
+            for idx, t in enumerate(targets, 1):
+                console.print(f"\n[bold bg_blue] الهدف {idx} من {len(targets)}: {t} [/bold bg_blue]")
+                run_audit_for_target(t, tools_db, intensity, rate_limit, engine, folder_name=folder_name)
+
+if __name__ == "__main__":
+    main()
