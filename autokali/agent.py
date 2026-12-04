@@ -132,12 +132,12 @@ def ask_ai_raw(prompt, engine):
         res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
         return res.json()["candidates"][0]["content"]["parts"][0]["text"]
     else:
-        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 4096, "temperature": 0.15}}, timeout=600)
+        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.15}}, timeout=600)
         return res.json().get("response", "").strip()
 
 def ask_ai_hybrid(prompt, engine):
     if engine["type"] == "ollama":
-        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "format": "json", "options": {"num_ctx": 4096, "temperature": 0.1}}, timeout=600)
+        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
         return extract_json_safely(res.json().get("response", "").strip())
     return extract_json_safely(ask_ai_raw(prompt, engine))
 
