@@ -135,6 +135,9 @@ def execute_command_auto(cmd):
             return f"خطأ أثناء التنفيذ: {str(e)}"
 
 def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_limit, engine):
+    used_tools = [c.split()[0] for c in executed_cmds if c.strip()]
+    if "nmap" in used_tools and ("All 1000 scanned ports" in history or "0 hosts up" in history):
+        return {"done": True}
     categories_map = {}
     for tool_name, info in tools_db.items():
         cat = info.get("category")
@@ -177,10 +180,25 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
         return {"done": True}
 
     chosen_cat = res_cat.get("category", "").strip()
+    if not executed_cmds:
+        chosen_cat = "1_Network_and_Ports"
+    elif "nmap" in used_tools:
+        has_web = any(p_str in history for p_str in ["80/tcp", "443/tcp", "8080/tcp", "8443/tcp", "http"])
+        has_smb = any(p_str in history for p_str in ["445/tcp", "139/tcp", "microsoft-ds", "netbios"])
+        if has_web and not any(t in used_tools for t in ["whatweb", "nikto", "gobuster"]):
+            chosen_cat = "2_Web_Auditing"
+        elif has_smb and "enum4linux" not in used_tools:
+            chosen_cat = "5_SMB_and_Internal"
+        elif not any(t in used_tools for t in ["nuclei", "searchsploit"]):
+            chosen_cat = "4_Vuln_and_Exploit"
+        else:
+            return {"done": True}
     if chosen_cat not in categories_map:
-        chosen_cat = "1_Network_and_Ports" if not executed_cmds else sorted(categories_map.keys())[0]
+        chosen_cat = sorted(categories_map.keys())[0]
 
-    cat_tools = categories_map[chosen_cat][:25]
+    cat_tools = [t for t in categories_map[chosen_cat] if t not in used_tools][:25]
+    if not cat_tools:
+        return {"done": True}
     tools_in_cat_str = chr(10).join([f"- {t}: {tools_db[t]['summary']}" for t in cat_tools])
 
     prompt_tool = f"""
