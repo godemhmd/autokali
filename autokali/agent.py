@@ -121,7 +121,7 @@ def ask_ai_hybrid(prompt, engine):
         res = requests.post(url, json=payload, timeout=60)
         return extract_json_safely(res.json()["candidates"][0]["content"]["parts"][0]["text"])
     else:
-        url = "http://127.0.0"
+        url = "http://127.0.0.1:11434/api/generate"
         payload = {
             "model": engine["model"],
             "prompt": prompt,
