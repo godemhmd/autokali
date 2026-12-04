@@ -8,22 +8,33 @@ from rich.progress import track
 console = Console()
 DB_PATH = os.path.join(os.path.expanduser("~"), ".kali_auto_db.json")
 
+PRIORITY_TOOLS = [
+    "nmap", "masscan", "netdiscover", "traceroute", "hping3",
+    "whatweb", "nikto", "gobuster", "ffuf", "dirb", "feroxbuster", "wpscan", "sqlmap", "wafw00f", "dalfox",
+    "whois", "dig", "subfinder", "amass", "assetfinder", "theHarvester", "dnsenum", "dnsrecon", "fierce",
+    "nuclei", "searchsploit", "commix",
+    "enum4linux", "enum4linux-ng", "nbtscan", "smbclient", "rpcclient", "snmpwalk", "onesixtyone",
+    "sslscan", "sslyze", "testssl", "hashid",
+    "hydra", "medusa", "john", "hashcat", "cewl", "crunch"
+]
+
 CATEGORIES_KEYWORDS = {
-    "1_Network_and_Ports": ["nmap", "masscan", "netdiscover", "arp", "ping", "traceroute", "hping", "unicornscan", "port", "network", "tcp", "udp", "scan"],
-    "2_Web_Auditing": ["http", "web", "url", "dirb", "gobuster", "ffuf", "feroxbuster", "nikto", "wpscan", "whatweb", "sqlmap", "dalfox", "xss", "waf", "cms", "joomscan", "curl"],
-    "3_OSINT_and_DNS": ["dns", "whois", "dig", "subfinder", "amass", "assetfinder", "harvester", "recon", "osint", "subdomain", "fierce", "dnsenum", "dnsrecon"],
-    "4_Vuln_and_Exploit": ["vuln", "exploit", "cve", "nuclei", "searchsploit", "msf", "commix", "xsstrike", "template"],
-    "5_SMB_and_Internal": ["smb", "enum4linux", "netexec", "crackmapexec", "ldap", "kerberos", "rpc", "nbtscan", "responder", "active directory", "snmp"],
-    "6_SSL_and_Crypto": ["ssl", "tls", "cert", "testssl", "sslscan", "sslyze", "cipher", "crypto", "hashid", "hash-identifier"],
-    "7_Auth_and_Wireless": ["hydra", "medusa", "john", "hashcat", "wifi", "wireless", "aircrack", "wifite", "reaver", "password", "brute", "wordlists", "cewl", "crunch"]
+    "1_Network_and_Ports": ["nmap", "masscan", "netdiscover", "arp", "traceroute", "hping", "unicornscan", "port scan", "network scanner"],
+    "2_Web_Auditing": ["dirb", "gobuster", "ffuf", "feroxbuster", "nikto", "wpscan", "whatweb", "sqlmap", "dalfox", "wafw00f", "joomscan", "web vulnerability", "directory brute"],
+    "3_OSINT_and_DNS": ["whois", "dig", "subfinder", "amass", "assetfinder", "harvester", "osint", "subdomain", "fierce", "dnsenum", "dnsrecon"],
+    "4_Vuln_and_Exploit": ["nuclei", "searchsploit", "commix", "xsstrike", "exploit-db", "vulnerability scanner"],
+    "5_SMB_and_Internal": ["enum4linux", "netexec", "crackmapexec", "smbclient", "rpcclient", "nbtscan", "responder", "snmpwalk", "onesixtyone"],
+    "6_SSL_and_Crypto": ["testssl", "sslscan", "sslyze", "hashid", "hash-identifier", "tls scan", "ssl cipher"],
+    "7_Auth_and_Wireless": ["hydra", "medusa", "john", "hashcat", "aircrack", "wifite", "reaver", "cewl", "crunch", "password cracker"]
 }
 
 def classify_tool(name, summary):
-    text = f"{name} {summary}".lower()
+    name_low = name.lower()
+    text = f"{name_low} {summary}".lower()
     for cat, keywords in CATEGORIES_KEYWORDS.items():
         if any(kw in text for kw in keywords):
             return cat
-    return "8_General_Security_Tools"
+    return None
 
 def get_tool_help(tool_name):
     for flag in ["--help", "-h"]:
@@ -44,43 +55,45 @@ def get_tool_help(tool_name):
     return None
 
 def index_kali_tools():
-    console.print("[bold cyan]🔍 جاري مسح وتصنيف جميع أدوات كالي لينكس إلى مجالات تخصصية...[/bold cyan]")
+    console.print("[bold cyan]🔍 جاري مسح وتصنيف أدوات كالي لينكس الأمنية المعتمدة...[/bold cyan]")
     search_paths = ["/usr/bin", "/usr/local/bin", "/usr/sbin"]
+    excluded_prefixes = ("FileCheck", "llvm", "clang", "gcc", "g++", "python", "perl", "ruby", "php", "tex", "mktex", "updmap", "fmtutil", "git", "dpkg", "apt", "systemd", "dbus", "xdg", "x86_64")
     excluded = {
-        "ls", "cp", "mv", "rm", "cat", "echo", "bash", "sh", "zsh", "python", "python3",
-        "apt", "apt-get", "dpkg", "systemctl", "sudo", "su", "autokali", "autokali-index",
-        "creddump7", "cachedump", "lsadump", "pwdump", "msfconsole", "msfdb", "setoolkit",
+        "ls", "cp", "mv", "rm", "cat", "echo", "bash", "sh", "zsh", "sudo", "su",
+        "autokali", "autokali-index", "msfconsole", "msfdb", "setoolkit",
         "wireshark", "burpsuite", "zaproxy", "maltego", "armitage", "ettercap", "kismet",
-        "vim", "nano", "less", "more", "man", "top", "htop", "tmux", "screen", "ssh", "ftp"
+        "vim", "nano", "less", "more", "man", "top", "htop", "tmux", "screen", "ssh", "ftp", "mysql", "mysqldump"
     }
-    
-    candidates = []
+
+    found = set()
     for path in search_paths:
         if os.path.exists(path):
             for item in os.listdir(path):
                 full_path = os.path.join(path, item)
-                if os.path.isfile(full_path) and os.access(full_path, os.X_OK) and item not in excluded:
-                    candidates.append(item)
+                if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                    if item not in excluded and not item.startswith(excluded_prefixes):
+                        found.add(item)
 
-    candidates = sorted(list(set(candidates)))
+    ordered_candidates = [t for t in PRIORITY_TOOLS if t in found] + sorted([t for t in found if t not in PRIORITY_TOOLS])
     tools_db = {}
 
-    for tool in track(candidates, description="[green]فهرسة وتصنيف الأدوات...[/green]"):
+    for tool in track(ordered_candidates, description="[green]فهرسة وتصنيف الأدوات الأمنية...[/green]"):
         help_text = get_tool_help(tool)
         if help_text:
-            lines = [l.strip() for l in help_text.splitlines() if l.strip()]
-            summary = lines[0][:140] if lines else f"أداة {tool}"
             category = classify_tool(tool, help_text[:600])
-            tools_db[tool] = {
-                "category": category,
-                "summary": summary,
-                "manual": help_text
-            }
+            if category:
+                lines = [l.strip() for l in help_text.splitlines() if l.strip()]
+                summary = lines[0][:140] if lines else f"أداة {tool}"
+                tools_db[tool] = {
+                    "category": category,
+                    "summary": summary,
+                    "manual": help_text
+                }
 
     with open(DB_PATH, "w", encoding="utf-8") as f:
         json.dump(tools_db, f, ensure_ascii=False, indent=4)
 
-    console.print(f"[bold green]✔ تم فهرسة وتصنيف ({len(tools_db)}) أداة بالكامل في {DB_PATH}![/bold green]")
+    console.print(f"[bold green]✔ تم فهرسة وتصنيف ({len(tools_db)}) أداة أمنية نقية في {DB_PATH}![/bold green]")
 
 def main():
     index_kali_tools()
