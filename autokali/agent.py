@@ -121,10 +121,21 @@ def ask_ai_hybrid(prompt, engine):
         res = requests.post(url, json=payload, timeout=60)
         return extract_json_safely(res.json()["candidates"][0]["content"]["parts"][0]["text"])
     else:
-        url = "http://localhost:11434/api/generate"
-        payload = {"model": engine["model"], "prompt": prompt, "stream": False, "format": "json"}
-        res = requests.post(url, json=payload, timeout=120)
-        return extract_json_safely(res.json()["response"])
+        url = "http://127.0.0"
+        payload = {
+            "model": engine["model"],
+            "prompt": prompt,
+            "stream": False,
+            "format": "json",
+            "options": {"num_ctx": 4096, "temperature": 0.1}
+        }
+        res = requests.post(url, json=payload, timeout=180)
+        if res.status_code != 200:
+            raise Exception(f"Ollama HTTP {res.status_code}: {res.text[:200]}")
+        raw_resp = res.json().get("response", "").strip()
+        if not raw_resp:
+            raise Exception("النموذج المحلي أرجع رداً فارغاً، تأكد من عمل ollama serve.")
+        return extract_json_safely(raw_resp)
 
 def is_safe_to_autorun(cmd, valid_tools):
     cmd_lower = cmd.lower()
@@ -207,7 +218,7 @@ def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
         chosen_cat = sorted(categories_map.keys())[0]
 
     # المرحلة 2: عرض جميع أدوات المجال المختار بالكامل دون أي حذف
-    cat_tools = categories_map[chosen_cat]
+    cat_tools = categories_map[chosen_cat][:35]
     tools_in_cat_str = chr(10).join([f"- {t}: {tools_db[t]['summary']}" for t in cat_tools])
 
     prompt_tool = f"""
@@ -228,7 +239,7 @@ def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
     
 
     # المرحلة 3: قراءة كتيب الأداة المختارة وصياغة الأمر الدقيق
-    manual = tools_db[chosen_tool]["manual"] if chosen_tool in tools_db else subprocess.run([chosen_tool, "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3).stdout[:3500]
+    manual = tools_db[chosen_tool]["manual"] if chosen_tool in tools_db else subprocess.run([chosen_tool, "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3).stdout[:1500]
     prompt_build = f"""
 اخترت أداة `{chosen_tool}` للسبب: {res_tool.get('reason')}
 الهدف: {target}
