@@ -241,7 +241,20 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
 """
     res_build = ask_ai_hybrid(prompt_build, engine)
     clean_cmd = res_build.get("command", "").strip()
-    if chosen_tool != "sqlmap":
+    t_url = target if target.startswith(("http://", "https://")) else f"http://{target}"
+    safe_templates = {
+        "whatweb": f"whatweb -a 3 {t_url}",
+        "nikto": f"nikto -h {t_url} -maxtime 90s",
+        "gobuster": f"gobuster dir -u {t_url} -w /usr/share/wordlists/dirb/common.txt -q -t 20",
+        "dirb": f"dirb {t_url} /usr/share/wordlists/dirb/common.txt -S -r",
+        "sslscan": f"sslscan --no-colour {target}",
+        "enum4linux": f"enum4linux -a {target}",
+        "nuclei": f"nuclei -u {t_url} -silent",
+        "sqlmap": f"sqlmap -u {t_url} --batch --forms --crawl=2 --current-user --is-dba --dbs"
+    }
+    if chosen_tool in safe_templates:
+        clean_cmd = safe_templates[chosen_tool]
+    elif chosen_tool != "sqlmap":
         clean_cmd = clean_cmd.replace(" --batch", "").replace("--batch ", "").replace("--batch", "")
     clean_flags = str(res_build.get("flags_info", "")).strip().splitlines()[0][:200] if res_build.get("flags_info") else "خيارات الفحص القياسية"
     return {
