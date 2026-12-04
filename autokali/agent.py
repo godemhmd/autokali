@@ -1,3 +1,4 @@
+from openai import OpenAI
 import os
 import json
 import subprocess
@@ -104,15 +105,16 @@ def extract_json_safely(raw_text):
 
 def ask_ai_hybrid(prompt, engine):
     if engine["type"] == "openai_compatible":
-        headers = {"Authorization": f"Bearer {engine['key']}", "Content-Type": "application/json"}
-        payload = {"model": engine["model"], "messages": [{"role": "user", "content": prompt}], "temperature": 0.2}
-        res = requests.post(engine["url"], headers=headers, json=payload, timeout=60)
-        if res.status_code != 200:
-            raise Exception(f"HTTP {res.status_code} | {res.text[:250]}")
-        if not res.text.strip():
-            raise Exception(f"رد فارغ تماماً من الخادم (Status: {res.status_code})")
-        data = res.json()
-        content = data["choices"][0]["message"]["content"]
+        base_url = engine["url"].replace("/chat/completions", "")
+        client = OpenAI(base_url=base_url, api_key=engine["key"])
+        response = client.chat.completions.create(
+            model=engine["model"],
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0.2
+        )
+        content = response.choices[0].message.content
+        if not content:
+            raise Exception("استجابة فارغة من الخادم؛ تأكد من تفعيل صلاحية Models: Read-only في مفتاح GitHub.")
         return extract_json_safely(content)
     elif engine["type"] == "gemini":
         base = "https://" + "://googleapis.com"

@@ -7,7 +7,7 @@ setup(
     install_requires=[
         "requests",
         "rich",
-        "pyfiglet"
+        "pyfiglet", "openai"
     ],
     entry_points={
         "console_scripts": [
