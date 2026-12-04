@@ -1,3 +1,4 @@
+import shutil
 import re, os, json, tempfile, subprocess, requests, pyfiglet
 from openai import OpenAI
 from datetime import datetime
@@ -185,11 +186,14 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
     elif "nmap" in used_tools:
         has_web = any(p_str in history for p_str in ["80/tcp", "443/tcp", "8080/tcp", "8443/tcp", "http"])
         has_smb = any(p_str in history for p_str in ["445/tcp", "139/tcp", "microsoft-ds", "netbios"])
-        if has_web and not any(t in used_tools for t in ["whatweb", "nikto", "gobuster"]):
+        web_avail = [t for t in ["whatweb", "nikto", "gobuster"] if shutil.which(t) and t not in used_tools]
+        smb_avail = [t for t in ["enum4linux"] if shutil.which(t) and t not in used_tools]
+        vuln_avail = [t for t in ["nuclei", "searchsploit"] if shutil.which(t) and t not in used_tools]
+        if has_web and web_avail:
             chosen_cat = "2_Web_Auditing"
-        elif has_smb and "enum4linux" not in used_tools:
+        elif has_smb and smb_avail:
             chosen_cat = "5_SMB_and_Internal"
-        elif not any(t in used_tools for t in ["nuclei", "searchsploit"]):
+        elif vuln_avail:
             chosen_cat = "4_Vuln_and_Exploit"
         else:
             return {"done": True}
@@ -216,8 +220,8 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
 """
     res_tool = ask_ai_hybrid(prompt_tool, engine)
     chosen_tool = res_tool.get("tool", "").strip()
-    if chosen_tool not in tools_db:
-        chosen_tool = cat_tools[0]
+    if chosen_tool not in cat_tools or not shutil.which(chosen_tool):
+        chosen_tool = next((t for t in cat_tools if shutil.which(t)), cat_tools[0])
 
     manual = tools_db[chosen_tool]["manual"]
     prompt_build = f"""
@@ -250,6 +254,7 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
         "sslscan": f"sslscan --no-colour {target}",
         "enum4linux": f"enum4linux -a {target}",
         "nuclei": f"nuclei -u {t_url} -silent",
+        "searchsploit": "searchsploit Apache 2.4",
         "sqlmap": f"sqlmap -u {t_url} --batch --forms --crawl=2 --current-user --is-dba --dbs"
     }
     if chosen_tool in safe_templates:
