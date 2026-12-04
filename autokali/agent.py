@@ -89,7 +89,7 @@ def configure_ai_engine():
     choice = Prompt.ask("اختر رقم المحرك", choices=["1", "2", "3", "4", "5", "6"], default=config.get("last_engine", "1"))
     config["last_engine"] = choice
     providers = {
-        "1": ("github", "GitHub Token (ghp_...)", "https://github.ai", "openai/gpt-4o-mini"),
+        "1": ("github", "GitHub Token (ghp_...)", "https://models.github.ai/inference", "openai/gpt-4o-mini"),
         "2": ("groq", "Groq API Key (gsk_...)", "https://groq.com", "llama-3.3-70b-versatile"),
         "3": ("openrouter", "OpenRouter Key (sk-or-...)", "https://openrouter.ai", "meta-llama/llama-3.3-70b-instruct:free"),
         "5": ("deepseek", "DeepSeek API Key (sk-...)", "https://deepseek.com", "deepseek-chat"),
