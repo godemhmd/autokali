@@ -1,0 +1,393 @@
+import re, os, json, tempfile, subprocess, requests, pyfiglet
+from openai import OpenAI
+from datetime import datetime
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+from rich.prompt import Prompt, Confirm
+
+console = Console()
+DB_PATH = os.path.join(os.path.expanduser("~"), ".kali_auto_db.json")
+CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".autokali_config.json")
+SESSION_PATH = os.path.join(os.path.expanduser("~"), ".autokali_session.json")
+FORBIDDEN_PATTERNS = [";", "&&", "||", "|", "`", "\\$", ">", "<", "rm ", "mkfs", "dd ", "chmod", "chown", "wget ", "curl -o", "mv ", "cp "]
+
+def load_json(path, default=None):
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return default
+
+def save_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=4)
+
+def show_banner(tools_count):
+    console.clear()
+    banner = pyfiglet.figlet_format("AUTO-KALI v2", font="slant")
+    console.print(f"[bold red]{banner}[/bold red]")
+    console.print(Panel.fit(
+        f"[bold cyan]Hybrid Autonomous AI Security Auditing Platform (v2.1.0)[/bold cyan]\n"
+        f"[bold green]✔ الأدوات الأمنية المفهرسة: {tools_count} | التحقق الذكي + تقارير المبرمجين[/bold green]",
+        border_style="bright_blue"
+    ))
+
+def show_dashboard_menu():
+    table = Table(title="[bold yellow]لوحة التحكم الرئيسية - اختر إعدادات الفحص[/bold yellow]", border_style="cyan")
+    table.add_column("الخيار", style="bold green", justify="center")
+    table.add_column("الوصف", style="white")
+    table.add_row("1", "فحص هدف فردي (IP أو رابط موقع محدد)")
+    table.add_row("2", "فحص واسع / متعدد (نطاق كامل، شبكة CIDR، أو ملف targets.txt)")
+    table.add_row("3", "استكمال آخر جلسة فحص متوقفة (Resume Session)")
+    table.add_row("4", "إعادة فهرسة أدوات كالي لينكس (Re-index Tools)")
+    console.print(table)
+    return Prompt.ask("[bold cyan]اختر رقم الوضع[/bold cyan]", choices=["1", "2", "3", "4"], default="1")
+
+def configure_ai_engine():
+    config = load_json(CONFIG_PATH, {})
+    console.print("\n[bold yellow]━━━ اختيار محرك الذكاء الاصطناعي (6 محركات مدعومة) ━━━[/bold yellow]")
+    console.print("[1] [bold green]GitHub Models (مجاني ويعمل مباشرة بدون VPN - موصى به)[/bold green]")
+    console.print("[2] [bold cyan]Groq Cloud API (مجاني وفائق السرعة)[/bold cyan]")
+    console.print("[3] [bold yellow]OpenRouter API (نماذج مجانية متعددة: DeepSeek / Llama)[/bold yellow]")
+    console.print("[4] [bold blue]Google Gemini API (مجاني وسريع)[/bold blue]")
+    console.print("[5] [bold white]DeepSeek Direct API (مباشر)[/bold white]")
+    console.print("[6] [bold magenta]Ollama المحلي (بدون إنترنت)[/bold magenta]")
+    choice = Prompt.ask("اختر رقم المحرك", choices=["1", "2", "3", "4", "5", "6"], default=config.get("last_engine", "1"))
+    config["last_engine"] = choice
+    providers = {
+        "1": ("github", "GitHub Token (ghp_...)", "https://github.ai", "openai/gpt-4o-mini"),
+        "2": ("groq", "Groq API Key (gsk_...)", "https://groq.com", "llama-3.3-70b-versatile"),
+        "3": ("openrouter", "OpenRouter Key (sk-or-...)", "https://openrouter.ai", "meta-llama/llama-3.3-70b-instruct:free"),
+        "5": ("deepseek", "DeepSeek API Key (sk-...)", "https://deepseek.com", "deepseek-chat"),
+    }
+    if choice in providers:
+        p_name, label, url, default_model = providers[choice]
+        key_field = f"{p_name}_key"
+        api_key = config.get(key_field, "")
+        if not api_key or Confirm.ask(f"هل تود إدخال/تحديث مفتاح {label}؟", default=not bool(api_key)):
+            api_key = Prompt.ask(f"[bold green]أدخل {label}[/bold green]").strip()
+            config[key_field] = api_key
+        save_json(CONFIG_PATH, config)
+        return {"type": "openai_compatible", "url": url, "key": api_key, "model": default_model}
+    elif choice == "4":
+        api_key = config.get("gemini_key", "")
+        if not api_key or Confirm.ask("هل تود إدخال/تحديث مفتاح Gemini API؟", default=not bool(api_key)):
+            api_key = Prompt.ask("[bold blue]أدخل مفتاح Google Gemini API[/bold blue]").strip()
+            config["gemini_key"] = api_key
+        save_json(CONFIG_PATH, config)
+        return {"type": "gemini", "key": api_key, "model": "gemini-2.5-flash"}
+    else:
+        model_name = Prompt.ask("اسم نموذج Ollama المحلي", default=config.get("ollama_model", "qwen2.5-coder:1.5b"))
+        config["ollama_model"] = model_name
+        save_json(CONFIG_PATH, config)
+        return {"type": "ollama", "model": model_name}
+
+def extract_json_safely(raw_text):
+    match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+    clean_str = match.group(0) if match else raw_text
+    return json.loads(clean_str)
+
+def ask_ai_raw(prompt, engine):
+    if engine["type"] == "openai_compatible":
+        base_url = engine["url"].replace("/chat/completions", "")
+        client = OpenAI(base_url=base_url, api_key=engine["key"])
+        response = client.chat.completions.create(model=engine["model"], messages=[{"role": "user", "content": prompt}], temperature=0.2)
+        return response.choices[0].message.content or ""
+    elif engine["type"] == "gemini":
+        url = f"https://googleapis.com{engine['model']}:generateContent?key={engine['key']}"
+        res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
+        return res.json()["candidates"][0]["content"]["parts"][0]["text"]
+    else:
+        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 4096, "temperature": 0.15}}, timeout=180)
+        return res.json().get("response", "").strip()
+
+def ask_ai_hybrid(prompt, engine):
+    if engine["type"] == "ollama":
+        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "format": "json", "options": {"num_ctx": 4096, "temperature": 0.1}}, timeout=180)
+        return extract_json_safely(res.json().get("response", "").strip())
+    return extract_json_safely(ask_ai_raw(prompt, engine))
+
+def is_safe_to_autorun(cmd):
+    if any(bad in cmd.lower() for bad in FORBIDDEN_PATTERNS):
+        return False, "تم حظر الأمر لاحتوائه على رموز ربط أو أوامر تعديل نظام."
+    parts = cmd.strip().split()
+    if not parts:
+        return False, "أمر فارغ."
+    if subprocess.run(["which", parts[0]], capture_output=True, text=True).returncode != 0:
+        return False, f"الأداة '{parts[0]}' غير مثبتة في النظام."
+    return True, "آمن"
+
+def execute_command_auto(cmd):
+    safe, reason = is_safe_to_autorun(cmd)
+    if not safe:
+        return f"[تنبيه النظام]: {reason}"
+    safe_env = {**os.environ, "DISPLAY": "", "WAYLAND_DISPLAY": "", "DEBIAN_FRONTEND": "noninteractive", "SUDO_ASKPASS": "/bin/false"}
+    work_dir = os.path.join(tempfile.gettempdir(), "autokali_isolated_work")
+    os.makedirs(work_dir, exist_ok=True)
+    with console.status(f"[bold yellow]⚡ جاري التنفيذ: {cmd}[/bold yellow]", spinner="dots"):
+        try:
+            res = subprocess.run(cmd, shell=True, cwd=work_dir, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, start_new_session=True, env=safe_env)
+            output = res.stdout if res.stdout else res.stderr
+            return output[:4500] if output else "تم التنفيذ بنجاح بدون مخرجات."
+        except subprocess.TimeoutExpired:
+            return "[تنبيه]: انتهت المهلة (300 ثانية). انتقل لأداة أسرع."
+        except Exception as e:
+            return f"خطأ أثناء التنفيذ: {str(e)}"
+
+def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_limit, engine):
+    categories_map = {}
+    for tool_name, info in tools_db.items():
+        cat = info.get("category")
+        if cat:
+            categories_map.setdefault(cat, []).append(tool_name)
+
+    cats_summary = chr(10).join([f"- {cat} ({len(t_list)} أداة)" for cat, t_list in sorted(categories_map.items())])
+    executed_str = chr(10).join([f"- {c}" for c in executed_cmds]) if executed_cmds else "لا يوجد بعد"
+
+    intensity_instruction = (
+        "اكتفِ بالاستطلاع السريع وجمع المعلومات والمنافذ (Recon Only) دون فحص عميق."
+        if intensity == "1" else
+        "كن فضولياً ومتعمقاً: ابدأ بفحص المنافذ والنسخ (nmap -sV) لكشف المنافذ الوهمية أو المصائد (Honeypots) وتمييز الخدمات الحقيقية. "
+        "عند وجود خدمة ويب أو مدخلات، تحقق من ثغرات الحقن (sqlmap --batch --current-user --is-dba --dbs / dalfox / nuclei) بأمان لمعرفة مدى الوصول وإمكانية الوصول لصلاحيات المدير (Admin/DBA) دون تخريب."
+    )
+    rate_instruction = {
+        "1": "استخدم خيارات تهدئة السرعة (مثل -T2 في nmap أو تقليل الخيوط) لتجنب الحظر.",
+        "2": "استخدم سرعة متوازنة وقياسية.",
+        "3": "استخدم أقصى سرعة متاحة للفحص داخل المختبر."
+    }[rate_limit]
+
+    prompt_cat = f"""
+أنت وكيل تدقيق أمني فضولي ومستقل (AutoKali v2.1) تفحص الهدف المصرح به: {target}
+منهجية الفحص: {intensity_instruction}
+الأوامر المنفذة مسبقاً (ممنوع تكرارها):
+{executed_str}
+سجل النتائج السابقة:
+{history[-3000:]}
+المجالات الأمنية المتوفرة:
+{cats_summary}
+اختر مجالاً واحداً يناسب الخطوة المنطقية التالية (ابدأ بـ 1_Network_and_Ports إذا لم يُفحص الهدف بعد، ثم انتقل لفحص الخدمات المكتشفة أو الثغرات). إذا اكتمل التحقق، ضع "done": true.
+أجب بصيغة JSON فقط:
+{{"category": "اسم_المجال_بالضبط", "reason": "سبب اختيار هذا المجال", "done": false}}
+"""
+    res_cat = ask_ai_hybrid(prompt_cat, engine)
+    if res_cat.get("done") and len(executed_cmds) > 0:
+        return {"done": True}
+
+    chosen_cat = res_cat.get("category", "").strip()
+    if chosen_cat not in categories_map:
+        chosen_cat = "1_Network_and_Ports" if not executed_cmds else sorted(categories_map.keys())[0]
+
+    cat_tools = categories_map[chosen_cat][:25]
+    tools_in_cat_str = chr(10).join([f"- {t}: {tools_db[t]['summary']}" for t in cat_tools])
+
+    prompt_tool = f"""
+الهدف: {target}
+المجال المختار: {chosen_cat} (السبب: {res_cat.get('reason')})
+الأوامر المنفذة مسبقاً (ممنوع تكرار نفس الأمر):
+{executed_str}
+سجل النتائج السابقة:
+{history[-2500:]}
+الأدوات المتوفرة في هذا المجال:
+{tools_in_cat_str}
+اختر أداة واحدة فقط من القائمة أعلاه للتحقق من حقيقة المنافذ أو فحص الثغرات وتحديد صلاحيات الوصول.
+أجب بصيغة JSON فقط:
+{{"tool": "اسم_الأداة", "reason": "سبب اختيار هذه الأداة تحديداً"}}
+"""
+    res_tool = ask_ai_hybrid(prompt_tool, engine)
+    chosen_tool = res_tool.get("tool", "").strip()
+    if chosen_tool not in tools_db:
+        chosen_tool = cat_tools[0]
+
+    manual = tools_db[chosen_tool]["manual"]
+    prompt_build = f"""
+اخترت أداة `{chosen_tool}` للسبب: {res_tool.get('reason')}
+الهدف: {target}
+توجيه السرعة: {rate_instruction}
+الأوامر المنفذة مسبقاً (يجب كتابة أمر جديد غير مكرر):
+{executed_str}
+سجل النتائج السابقة:
+{history[-2000:]}
+كتيب أداة `{chosen_tool}`:
+====================
+{manual[:2500]}
+====================
+اكتب الأمر الدقيق المناسب للحالة الحالية. القواعد الإلزامية:
+1. استخدم دائماً خيارات التشغيل الصامت/غير التفاعلي (مثل --batch في sqlmap أو -Pn -sV في nmap).
+2. إذا كانت الأداة تفحص ثغرات حقن، استخدم خيارات التحقق من الصلاحيات وحدود الوصول (--current-user --is-dba --dbs) دون تعديل أو حذف أي بيانات.
+3. اشرح كل خيار (Flag) بوضوح.
+أجب بصيغة JSON فقط:
+{{"command": "الأمر الكامل", "flags_info": "شرح الخيارات المستخدمة ولماذا"}}
+"""
+    res_build = ask_ai_hybrid(prompt_build, engine)
+    return {
+        "done": False,
+        "tool": chosen_tool,
+        "reason": res_tool.get("reason", ""),
+        "command": res_build.get("command", "").strip(),
+        "flags_info": res_build.get("flags_info", "")
+    }
+
+def generate_developer_report(target, steps_log, engine):
+    console.print("\n[bold cyan]📝 جاري صياغة التقرير الاستشاري المفصل للمبرمجين وتحليل مسارات الاختراق...[/bold cyan]")
+    steps_digest = ""
+    for idx, s in enumerate(steps_log, 1):
+        steps_digest += f"\n--- الخطوة {idx} ({s['tool']}) ---\nالأمر: {s['command']}\nالمخرج:\n{s['output'][:1200]}\n"
+
+    prompt_report = f"""
+أنت كبير مستشاري الأمن السيبراني وتكتب تقريراً فنياً شاملاً للمبرمجين ومهندسي الأنظمة حول التدقيق الأمني للهدف: {target}.
+بناءً على سجل الأوامر والمخرجات الفعلية التالية:
+{steps_digest[:7000]}
+
+اكتب تقريراً احترافياً باللغة العربية (مع المصطلحات والأوامر البرمجية بالإنجليزية) يتضمن الأقسام التالية بدقة:
+1. **تحليل المنافذ والخدمات المكتشفة:** التمييز الواضح بين المنافذ الحقيقية المفتوحة، المنافذ المغلقة، وأي منافذ وهمية أو مصائد.
+2. **سلسلة إثبات الثغرات ومسار الوصول (Proof-of-Concept & Privilege Path):** لكل ثغرة حقيقية تم تأكيدها، اذكر كل أمر نُفّذ بالترتيب، وكيف تم التحقق من عمل الثغرة، وما هو أقصى مستوى صلاحيات تم الوصول إليه (مثل Admin / DBA / قراءة بيانات).
+3. **دليل الإصلاح الدقيق للمبرمج (Developer Remediation Guide):** لكل ثغرة أو ضعف تم اكتشافه:
+   - **السبب الجذري في الكود أو الإعدادات (Root Cause).**
+   - **طريقة الإصلاح الدقيق خطوة بخطوة (Exact Code / Config Fix)** مع أمثلة برمجية واضحة لكي يعرف المبرمج كيف يغلق الثغرة تماماً.
+4. **التوصيات الوقائية العامة لتعزيز صلابة النظام (Hardening).**
+"""
+    try:
+        return ask_ai_raw(prompt_report, engine).strip()
+    except Exception as e:
+        return f"تعذر توليد التحليل التلقائي بسبب: {e}\nيرجى مراجعة سجل الأوامر والمخرجات أدناه."
+
+def save_report_to_desktop(target, steps_log, summary, folder_name=None):
+    desktop_path = os.path.join(os.path.expanduser("~"), "Desktop")
+    if not os.path.exists(desktop_path):
+        desktop_path = os.path.expanduser("~")
+    if folder_name:
+        desktop_path = os.path.join(desktop_path, folder_name)
+        os.makedirs(desktop_path, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    clean_target = target.replace("http://", "").replace("https://", "").replace("/", "_").replace(":", "_")
+    file_path = os.path.join(desktop_path, f"AutoKali_v2_{clean_target}_{timestamp}.md")
+
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(f"# 🛡️ تقرير التدقيق الأمني الشامل ودليل الإصلاح للمبرمجين (AutoKali v2.1)\n\n")
+        f.write(f"- **الهدف المفحوص:** `{target}`\n")
+        f.write(f"- **تاريخ التقرير:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+        f.write(f"- **عدد مراحل التحقق المنفذة:** {len(steps_log)}\n\n")
+        f.write("---\n## 1. التحليل الأمني، سلسلة الإثبات، ودليل الإصلاح للمبرمجين\n\n")
+        f.write(f"{summary}\n\n")
+        f.write("---\n## 2. السجل الكامل للأوامر المنفذة والمخرجات (Proof-of-Concept Log)\n\n")
+        for idx, step in enumerate(steps_log, 1):
+            f.write(f"### المرحلة {idx}: أداة `{step['tool']}`\n")
+            f.write(f"- **الهدف من الخطوة:** {step['reason']}\n")
+            f.write(f"- **الأمر الكامل المنفذ:** `{step['command']}`\n")
+            f.write(f"- **شرح الخيارات (Flags):** {step['flags_info']}\n")
+            f.write(f"```text\n{step['output']}\n```\n\n")
+
+    console.print(Panel(f"[bold green]✔ تم حفظ التقرير الشامل ودليل المبرمجين في: {file_path}[/bold green]", border_style="green"))
+
+def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder_name=None, resume_data=None):
+    max_steps = 4 if intensity == "1" else 9
+    start_step = resume_data["step"] if resume_data else 0
+    history = resume_data["history"] if resume_data else ""
+    steps_log = resume_data["steps_log"] if resume_data else []
+    executed_cmds = set(resume_data["executed_cmds"]) if resume_data else set()
+
+    console.print(Panel(f"[bold cyan]بدء التدقيق الفضولي والتحقق العميق على الهدف: {target}[/bold cyan]", border_style="cyan"))
+
+    for step in range(start_step, max_steps):
+        console.print(f"\n[bold magenta]━━━ المرحلة {step + 1} من {max_steps} ({target}) ━━━[/bold magenta]")
+        save_json(SESSION_PATH, {
+            "target": target, "step": step, "intensity": intensity,
+            "rate_limit": rate_limit, "history": history,
+            "steps_log": steps_log, "executed_cmds": list(executed_cmds)
+        })
+
+        try:
+            decision = decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_limit, engine)
+        except Exception as e:
+            console.print(f"[bold red]خطأ في الاتصال بمحرك الذكاء الاصطناعي: {e}[/bold red]")
+            break
+
+        if decision.get("done"):
+            console.print("[bold green]★ اكتمل التحقق والتدقيق على هذا الهدف بنجاح![/bold green]")
+            break
+
+        cmd = decision.get("command", "")
+        if not cmd or cmd in executed_cmds:
+            console.print("[yellow]تخطي أمر فارغ أو مكرر والانتقال للخطوة التالية...[/yellow]")
+            continue
+
+        console.print(Panel(
+            f"[bold yellow]الأداة:[/bold yellow] {decision['tool']}\n"
+            f"[bold cyan]السبب:[/bold cyan] {decision['reason']}\n"
+            f"[bold blue]الخيارات:[/bold blue] {decision['flags_info']}\n"
+            f"[bold green]الأمر:[/bold green]  {cmd}",
+            title="قرار الوكيل الفضولي", border_style="yellow"
+        ))
+
+        executed_cmds.add(cmd)
+        output = execute_command_auto(cmd)
+        console.print(f"[dim]{output[:350]}...[/dim]")
+        history += f"\nالأداة: {decision['tool']}\nالأمر: {cmd}\nالنتيجة:\n{output}\n"
+        steps_log.append({
+            "tool": decision["tool"], "command": cmd,
+            "reason": decision["reason"], "flags_info": decision["flags_info"], "output": output
+        })
+
+    final_summary = generate_developer_report(target, steps_log, engine) if steps_log else "لم يتم تنفيذ أي أوامر فحص."
+    save_report_to_desktop(target, steps_log, final_summary, folder_name)
+    if os.path.exists(SESSION_PATH):
+        os.remove(SESSION_PATH)
+
+def main():
+
+
+
+    tools_db = load_json(DB_PATH)
+    if not tools_db:
+        console.print("[bold red]يرجى تشغيل (autokali-index) أولاً لفهرسة أدوات كالي![/bold red]")
+        return
+
+    show_banner(len(tools_db))
+    mode = show_dashboard_menu()
+
+    if mode == "4":
+        os.system("autokali-index")
+        return
+
+    engine = configure_ai_engine()
+
+    if mode == "3":
+        session = load_json(SESSION_PATH)
+        if not session:
+            console.print("[bold red]لا توجد جلسة سابقة محفوظة للاستكمال![/bold red]")
+            return
+        console.print(f"[bold green]✔ تم استرجاع الجلسة للهدف: {session['target']} من المرحلة {session['step'] + 1}[/bold green]")
+        run_audit_for_target(session["target"], tools_db, session["intensity"], session["rate_limit"], engine, resume_data=session)
+        return
+
+    console.print("\n[bold yellow]━━━ إعدادات الفحص ━━━[/bold yellow]")
+    intensity = Prompt.ask("عمق التدقيق ([1] استطلاع سريع / [2] تدقيق شامل ومتعمق)", choices=["1", "2"], default="2")
+    rate_limit = Prompt.ask("سرعة الطلبات ([1] هادئ / [2] متوازن / [3] سريع)", choices=["1", "2", "3"], default="2")
+
+    if mode == "1":
+        target = Prompt.ask("\n[bold green]أدخل عنوان IP أو رابط الهدف[/bold green]").strip()
+        if target:
+            if not (target.startswith("127.") or target.startswith("192.168.") or target.startswith("10.")):
+                if not Confirm.ask("[bold red]تنبيه: الهدف خارج النطاق المحلي، هل تؤكد امتلاكك تصريحاً بفحصه؟[/bold red]"):
+                    return
+            run_audit_for_target(target, tools_db, intensity, rate_limit, engine)
+
+    elif mode == "2":
+        raw_input = Prompt.ask("\n[bold green]أدخل مسار ملف الأهداف (مثل targets.txt) أو قائمة أهداف مفصولة بفاصلة[/bold green]").strip()
+        targets = []
+        if os.path.isfile(raw_input):
+            with open(raw_input, "r") as f:
+                targets = [line.strip() for line in f if line.strip()]
+        else:
+            targets = [t.strip() for t in raw_input.split(",") if t.strip()]
+
+        if targets:
+            if not Confirm.ask(f"[bold red]سيتم فحص ({len(targets)}) هدف. هل تؤكد امتلاكك تصريحاً كاملاً لهذا النطاق؟[/bold red]"):
+                return
+            folder_name = f"AutoKali_Batch_{datetime.now().strftime('%Y%m%d_%H%M')}"
+            for idx, t in enumerate(targets, 1):
+                console.print(f"\n[bold bg_blue] الهدف {idx} من {len(targets)}: {t} [/bold bg_blue]")
+                run_audit_for_target(t, tools_db, intensity, rate_limit, engine, folder_name=folder_name)
+
+if __name__ == "__main__":
+    main()
