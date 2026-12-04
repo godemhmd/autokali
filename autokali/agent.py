@@ -123,10 +123,17 @@ def extract_json_safely(raw_text):
 
 def ask_ai_raw(prompt, engine):
     if engine["type"] == "openai_compatible":
-        base_url = engine["url"].replace("/chat/completions", "")
-        client = OpenAI(base_url=base_url, api_key=engine["key"])
-        response = client.chat.completions.create(model=engine["model"], messages=[{"role": "user", "content": prompt}], temperature=0.2)
-        return response.choices[0].message.content or ""
+        endpoint = engine["url"].rstrip("/")
+        if not endpoint.endswith("/chat/completions"):
+            endpoint += "/chat/completions"
+        headers = {"Authorization": f"Bearer {engine['key']}", "Content-Type": "application/json"}
+        payload = {"model": engine["model"], "messages": [{"role": "user", "content": prompt}], "temperature": 0.2}
+        res = requests.post(endpoint, headers=headers, json=payload, timeout=60)
+        data = res.json() if "application/json" in res.headers.get("content-type", "") else {}
+        if res.status_code != 200 or "choices" not in data:
+            err_msg = data.get("error", {}).get("message", res.text[:250]) if isinstance(data.get("error"), dict) else str(data.get("error", res.text[:250]))
+            raise RuntimeError(f"HTTP {res.status_code} ({endpoint}): {err_msg}")
+        return data["choices"][0]["message"]["content"] or ""
     elif engine["type"] == "gemini":
         url = f"https://googleapis.com{engine['model']}:generateContent?key={engine['key']}"
         res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
