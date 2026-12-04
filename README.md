@@ -33,6 +33,10 @@ bash install.sh
 
 ---
 
+## 🖥️ واجهة الأداة | Interface Preview
+
+![AutoKali Interface](preview.png)
+
 ## 🚀 التشغيل | Usage
 ```bash
 autokali
