@@ -171,8 +171,7 @@ def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
         cat = info.get("category", "8_General_Security_Tools")
         categories_map.setdefault(cat, []).append(tool_name)
 
-    cats_summary = "
-".join([f"- {cat} ({len(t_list)} أداة)" for cat, t_list in sorted(categories_map.items())])
+    cats_summary = chr(10).join([f"- {cat} ({len(t_list)} أداة)" for cat, t_list in sorted(categories_map.items())])
 
     intensity_instruction = (
         "اكتفِ بالاستطلاع السريع وجمع المعلومات والمنافذ (Recon Only) دون فحص عميق."
@@ -209,8 +208,7 @@ def decide_next_step(tools_db, target, history, intensity, rate_limit, engine):
 
     # المرحلة 2: عرض جميع أدوات المجال المختار بالكامل دون أي حذف
     cat_tools = categories_map[chosen_cat]
-    tools_in_cat_str = "
-".join([f"- {t}: {tools_db[t]['summary']}" for t in cat_tools])
+    tools_in_cat_str = chr(10).join([f"- {t}: {tools_db[t]['summary']}" for t in cat_tools])
 
     prompt_tool = f"""
 الهدف: {target}
