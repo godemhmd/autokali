@@ -278,7 +278,10 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
 """
     res_build = ask_ai_hybrid(prompt_build, engine)
     clean_cmd = res_build.get("command", "").strip()
+    clean_host = target.replace("https://", "").replace("http://", "").split("/")[0].split(":")[0]
     t_url = target if target.startswith(("http://", "https://")) else f"http://{target}"
+    if chosen_tool == "nmap":
+        clean_cmd = f"nmap -sV -Pn -T4 {clean_host}" 
     safe_templates = {
         "whatweb": f"whatweb -a 3 {t_url}",
         "nikto": f"nikto -h {t_url} -maxtime 90s",
