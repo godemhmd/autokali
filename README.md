@@ -1,3 +1,5 @@
+![AutoKali Banner](banner.png)
+
 <div align="center">
 
 # 🛡️ AutoKali v2.0 - Hybrid Autonomous AI Security Agent
