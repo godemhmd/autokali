@@ -31,3 +31,6 @@ autokali-index
 echo "=========================================="
 echo "🎉 اكتمل التثبيت بنجاح! اكتب (autokali) للبدء."
 echo "=========================================="
+
+# Install Nuclei Core Vulnerability Scanner
+sudo apt-get install -y nuclei || true

@@ -24,6 +24,8 @@
 
 ---
 
+- **فحص الثغرات المتقدم (Nuclei Core Integration):** دمج ماسح القوالب `Nuclei` كركيزة أساسية لاكتشاف الثغرات الحديثة (CVEs) مع خيار استعراض الأدوات المفهرسة.
+
 ## ⚡ التثبيت السريع | Quick Install
 ```bash
 git clone https://github.com/godemhmd/autokali.git

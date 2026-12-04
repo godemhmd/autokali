@@ -41,8 +41,41 @@ def show_dashboard_menu():
     table.add_row("2", "فحص واسع / متعدد (نطاق كامل، شبكة CIDR، أو ملف targets.txt)")
     table.add_row("3", "استكمال آخر جلسة فحص متوقفة (Resume Session)")
     table.add_row("4", "إعادة فهرسة أدوات كالي لينكس (Re-index Tools)")
+    table.add_row("5", "استعراض الأدوات الأمنية الأساسية والمفهرسة (View Tools)")
     console.print(table)
-    return Prompt.ask("[bold cyan]اختر رقم الوضع[/bold cyan]", choices=["1", "2", "3", "4"], default="1")
+    return Prompt.ask("[bold cyan]اختر رقم الوضع[/bold cyan]", choices=["1", "2", "3", "4", "5"], default="1")
+
+def show_indexed_tools_view(tools_db):
+    core_tools = [
+        ("nmap", "مسح المنافذ والخدمات والنسخ (المرحلة 1)"),
+        ("whatweb", "كشف تقنيات وخوادم الويب"),
+        ("nikto", "فحص إعدادات وثغرات خادم الويب"),
+        ("gobuster", "اكتشاف المسارات والملفات المخفية"),
+        ("nuclei", "فحص الثغرات الحديثة بالقوالب (أساسي)"),
+        ("searchsploit", "مطابقة الإصدارات مع قاعدة بيانات الثغرات"),
+        ("sqlmap", "التحقق الآمن من ثغرات حقن SQL والصلاحيات"),
+        ("enum4linux", "فحص مشاركة الملفات والمستخدمين (SMB)")
+    ]
+    t_core = Table(title="[bold green]الأدوات الأساسية لمنهجية الفحص (Core Kill Chain Tools)[/bold green]", border_style="green")
+    t_core.add_column("الأداة", style="bold cyan")
+    t_core.add_column("الدور الوظيفي", style="white")
+    t_core.add_column("الحالة في النظام", justify="center")
+    for name, desc in core_tools:
+        status = "[bold green]✔ مثبتة وجاهزة[/bold green]" if shutil.which(name) else "[bold red]✘ غير مثبتة[/bold red]"
+        t_core.add_row(name, desc, status)
+    console.print(t_core)
+
+    cats = {}
+    for k, v in tools_db.items():
+        cats.setdefault(v.get("category", "Other"), []).append(k)
+    t_cats = Table(title=f"[bold yellow]توزيع جميع الأدوات المفهرسة ({len(tools_db)} أداة)[/bold yellow]", border_style="yellow")
+    t_cats.add_column("المجال الأمني", style="bold magenta")
+    t_cats.add_column("العدد", justify="center", style="bold green")
+    t_cats.add_column("أبرز الأدوات المتوفرة", style="white")
+    for c in sorted(cats.keys()):
+        sample = ", ".join(cats[c][:8]) + (" ..." if len(cats[c]) > 8 else "")
+        t_cats.add_row(c, str(len(cats[c])), sample)
+    console.print(t_cats)
 
 def configure_ai_engine():
     config = load_json(CONFIG_PATH, {})
@@ -390,6 +423,10 @@ def main():
 
     if mode == "4":
         os.system("autokali-index")
+        return
+
+    if mode == "5":
+        show_indexed_tools_view(tools_db)
         return
 
     engine = configure_ai_engine()
