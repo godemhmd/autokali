@@ -212,19 +212,23 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
 {manual[:2500]}
 ====================
 اكتب الأمر الدقيق المناسب للحالة الحالية. القواعد الإلزامية:
-1. استخدم دائماً خيارات التشغيل الصامت/غير التفاعلي (مثل --batch في sqlmap أو -Pn -sV في nmap).
-2. إذا كانت الأداة تفحص ثغرات حقن، استخدم خيارات التحقق من الصلاحيات وحدود الوصول (--current-user --is-dba --dbs) دون تعديل أو حذف أي بيانات.
-3. اشرح كل خيار (Flag) بوضوح.
+1. اختر خيارات صحيحة وموجودة فعلاً في كتيب `{chosen_tool}` أعلاه فقط (ممنوع استخدام --batch إلا مع sqlmap).
+2. إذا كانت الأداة `sqlmap` استخدم `--batch --current-user --is-dba --dbs` للتحقق الآمن من الصلاحيات.
+3. اكتب شرحاً مختصراً جداً (سطر واحد فقط باللغة العربية) للخيارات المستخدمة، ولا تنسخ الكتيب.
 أجب بصيغة JSON فقط:
 {{"command": "الأمر الكامل", "flags_info": "شرح الخيارات المستخدمة ولماذا"}}
 """
     res_build = ask_ai_hybrid(prompt_build, engine)
+    clean_cmd = res_build.get("command", "").strip()
+    if chosen_tool != "sqlmap":
+        clean_cmd = clean_cmd.replace(" --batch", "").replace("--batch ", "").replace("--batch", "")
+    clean_flags = str(res_build.get("flags_info", "")).strip().splitlines()[0][:200] if res_build.get("flags_info") else "خيارات الفحص القياسية"
     return {
         "done": False,
         "tool": chosen_tool,
         "reason": res_tool.get("reason", ""),
-        "command": res_build.get("command", "").strip(),
-        "flags_info": res_build.get("flags_info", "")
+        "command": clean_cmd,
+        "flags_info": clean_flags
     }
 
 def generate_developer_report(target, steps_log, engine):
