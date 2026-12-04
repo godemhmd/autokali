@@ -27,7 +27,7 @@ def show_banner(tools_count):
     banner = pyfiglet.figlet_format("AUTO-KALI v2", font="slant")
     console.print(f"[bold red]{banner}[/bold red]")
     console.print(Panel.fit(
-        f"[bold cyan]Hybrid Autonomous AI Security Auditing Platform (v2.1.0)[/bold cyan]\n"
+        f"[bold cyan]Hybrid Autonomous AI Security Auditing Platform (v3.0.0 - Kali Legend Edition)[/bold cyan]\n"
         f"[bold green]✔ الأدوات الأمنية المفهرسة: {tools_count} | التحقق الذكي + تقارير المبرمجين[/bold green]",
         border_style="bright_blue"
     ))
@@ -147,8 +147,11 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
     intensity_instruction = (
         "اكتفِ بالاستطلاع السريع وجمع المعلومات والمنافذ (Recon Only) دون فحص عميق."
         if intensity == "1" else
-        "كن فضولياً ومتعمقاً: ابدأ بفحص المنافذ والنسخ (nmap -sV) لكشف المنافذ الوهمية أو المصائد (Honeypots) وتمييز الخدمات الحقيقية. "
-        "عند وجود خدمة ويب أو مدخلات، تحقق من ثغرات الحقن (sqlmap --batch --current-user --is-dba --dbs / dalfox / nuclei) بأمان لمعرفة مدى الوصول وإمكانية الوصول لصلاحيات المدير (Admin/DBA) دون تخريب."
+        "تصرف كخبير اختبار اختراق محترف (Kali Legend) وفق منهجية Kill Chain المتسلسلة: "
+        "1) ابدأ بمسح المنافذ والنسخ والسكربتات الافتراضية (nmap -sV -sC) لتمييز الخدمات الحقيقية عن المنافذ الوهمية. "
+        "2) اربط كل منفذ مفتوح بأداته الاحترافية: منافذ الويب (80/443/8080) -> whatweb ثم gobuster/nikto ثم nuclei؛ منافذ SMB (445/139) -> enum4linux؛ شهادات SSL (443) -> sslscan؛ الإصدارات القديمة -> searchsploit. "
+        "3) عند رصد مدخلات ويب أو معاملات، تحقق بأمان من ثغرات الحقن (sqlmap --batch --current-user --is-dba --dbs أو dalfox) لقياس أقصى صلاحيات الوصول (Admin/DBA) دون تخريب. "
+        "4) توقف وضع done: true فور تغطية جميع الخدمات المكتشفة وإثبات النتائج."
     )
     rate_instruction = {
         "1": "استخدم خيارات تهدئة السرعة (مثل -T2 في nmap أو تقليل الخيوط) لتجنب الحظر.",
@@ -157,7 +160,7 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
     }[rate_limit]
 
     prompt_cat = f"""
-أنت وكيل تدقيق أمني فضولي ومستقل (AutoKali v2.1) تفحص الهدف المصرح به: {target}
+أنت وكيل تدقيق أمني فضولي ومستقل (AutoKali v3.0 - Kali Legend Edition) تفحص الهدف المصرح به: {target}
 منهجية الفحص: {intensity_instruction}
 الأوامر المنفذة مسبقاً (ممنوع تكرارها):
 {executed_str}
@@ -267,7 +270,7 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
     file_path = os.path.join(desktop_path, f"AutoKali_v2_{clean_target}_{timestamp}.md")
 
     with open(file_path, "w", encoding="utf-8") as f:
-        f.write(f"# 🛡️ تقرير التدقيق الأمني الشامل ودليل الإصلاح للمبرمجين (AutoKali v2.1)\n\n")
+        f.write(f"# 🛡️ تقرير التدقيق الأمني الشامل ودليل الإصلاح للمبرمجين (AutoKali v3.0 - Kali Legend Edition)\n\n")
         f.write(f"- **الهدف المفحوص:** `{target}`\n")
         f.write(f"- **تاريخ التقرير:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
         f.write(f"- **عدد مراحل التحقق المنفذة:** {len(steps_log)}\n\n")
@@ -284,7 +287,7 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
     console.print(Panel(f"[bold green]✔ تم حفظ التقرير الشامل ودليل المبرمجين في: {file_path}[/bold green]", border_style="green"))
 
 def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder_name=None, resume_data=None):
-    max_steps = 4 if intensity == "1" else 9
+    max_steps = 5 if intensity == "1" else 12
     start_step = resume_data["step"] if resume_data else 0
     history = resume_data["history"] if resume_data else ""
     steps_log = resume_data["steps_log"] if resume_data else []

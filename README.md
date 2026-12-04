@@ -2,7 +2,7 @@
 
 <div align="center">
 
-# 🛡️ AutoKali v2.0 - Hybrid Autonomous AI Security Agent
+# 🛡️ AutoKali v3.0 - Hybrid Autonomous AI Security Agent
 
 **وكيل ذكاء اصطناعي هجين ومستقل لأتمتة الفحص الأمني وتدقيق الأنظمة في بيئة كالي لينكس**  
 *A hybrid, context-aware CLI AI agent for Kali Linux supporting 6 AI engines, dynamic tool execution, and headless isolation.*
@@ -12,11 +12,11 @@
 ---
 
 ## 📖 نظرة عامة | Overview
-تربط أداة **AutoKali v2.0** نماذج الذكاء الاصطناعي (السحابية والمحلية) ببيئة **Kali Linux** كمدقق أمني مستقل يكتشف الأدوات ويخطط وينفذ الأوامر مع توليد تقارير تلقائية.
+تربط أداة **AutoKali v3.0** نماذج الذكاء الاصطناعي (السحابية والمحلية) ببيئة **Kali Linux** كمدقق أمني مستقل يكتشف الأدوات ويخطط وينفذ الأوامر مع توليد تقارير تلقائية.
 
 ---
 
-## ✨ أبرز الميزات في (v2.0.0)
+## ✨ أبرز الميزات في (v3.0.0)
 * **دعم 6 محركات ذكاء اصطناعي:** سحابية ومجانية (GitHub Models, Groq, OpenRouter, Google Gemini, DeepSeek) أو محلية بدون إنترنت (Ollama).
 * **التصنيف الهرمي (100% Tool Coverage):** تصنيف آلاف أدوات كالي إلى **8 مجالات أمنية** والوصول الديناميكي لها.
 * **العزل الصامت (Headless Isolation):** تنفيذ الفحص في بيئة معزولة (`DISPLAY=""` و `non-interactive`) لمنع النوافذ الرسومية أو الطلبات المفاجئة.
