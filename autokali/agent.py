@@ -126,7 +126,12 @@ def ask_ai_raw(prompt, engine):
         endpoint = engine["url"].rstrip("/")
         if not endpoint.endswith("/chat/completions"):
             endpoint += "/chat/completions"
-        headers = {"Authorization": f"Bearer {engine['key']}", "Content-Type": "application/json"}
+        headers = {
+            "Authorization": f"Bearer {engine['key']}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json"
+        }
         payload = {"model": engine["model"], "messages": [{"role": "user", "content": prompt}], "temperature": 0.2}
         res = requests.post(endpoint, headers=headers, json=payload, timeout=60)
         data = res.json() if "application/json" in res.headers.get("content-type", "") else {}
