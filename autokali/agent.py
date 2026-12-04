@@ -148,15 +148,23 @@ def ask_ai_hybrid(prompt, engine):
         return extract_json_safely(res.json().get("response", "").strip())
     return extract_json_safely(ask_ai_raw(prompt, engine))
 
-def is_safe_to_autorun(cmd):
+def resolve_tool_binary(tool_name, tools_db=None):
+    if tools_db and tool_name in tools_db and tools_db[tool_name].get("path"):
+        p_val = tools_db[tool_name]["path"]
+        if os.path.exists(p_val):
+            return p_val
+    extra_path = os.pathsep.join([os.environ.get("PATH", ""), "/usr/sbin", "/sbin", "/usr/local/sbin"])
+    return shutil.which(tool_name, path=extra_path)
+
+def is_safe_to_autorun(cmd, tools_db=None):
     if any(bad in cmd.lower() for bad in FORBIDDEN_PATTERNS):
         return False, "تم حظر الأمر لاحتوائه على رموز ربط أو أوامر تعديل نظام."
     parts = cmd.strip().split()
     if not parts:
         return False, "أمر فارغ."
-    if subprocess.run(["which", parts[0]], capture_output=True, text=True).returncode != 0:
+    if not resolve_tool_binary(parts[0], tools_db):
         return False, f"الأداة '{parts[0]}' غير مثبتة في النظام."
-    return True, "آمن"
+    return True, "آمن" 
 
 def execute_command_auto(cmd):
     safe, reason = is_safe_to_autorun(cmd)
