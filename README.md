@@ -26,7 +26,7 @@
 
 ## ⚡ التثبيت السريع | Quick Install
 ```bash
-git clone REPO_URL
+git clone https://github.com/godemhmd/autokali.git
 cd autokali
 bash install.sh
 ```
@@ -69,6 +69,10 @@ autokali
 تم تطوير هذه الأداة لأغراض **التعليم، البحث الأمني، والتدقيق المصرح به داخل المختبرات الداخلية فقط**.
 
 - اختر المحرك رقم **6 (Ollama)** للعمل محلياً بخصوصية 100% بعد تثبيت محرك Ollama وتحميل نموذج مثل qwen2.5-coder:1.5b .
+- لتشغيل خادم Ollama في الخلفية قبل بدء الأداة، نفّذ:
+```bash
+nohup ollama serve >/dev/null 2>&1 & sleep 3
+```
 - لتشغيل خادم Ollama في الخلفية قبل بدء الأداة، نفّذ:
 ```bash
 nohup ollama serve >/dev/null 2>&1 & sleep 3
