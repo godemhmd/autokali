@@ -1,3 +1,4 @@
+import sys
 import re
 import os
 import json
@@ -175,7 +176,14 @@ def index_kali_tools():
     )
 
 def main():
+    if os.geteuid() != 0:
+        console.print("[bold yellow]🔐 مطلوب صلاحيات Root مرة واحدة لفهرسة أدوات النظام والأمن بسلاسة...[/bold yellow]")
+        os.execvp("sudo", ["sudo", "-E", sys.executable, "-m", "autokali.indexer"])
     index_kali_tools()
+    sudo_uid = os.environ.get("SUDO_UID")
+    sudo_gid = os.environ.get("SUDO_GID")
+    if sudo_uid and sudo_gid and os.path.exists(DB_PATH):
+        os.chown(DB_PATH, int(sudo_uid), int(sudo_gid))
 
 if __name__ == "__main__":
     main()
