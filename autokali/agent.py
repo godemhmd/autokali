@@ -635,7 +635,6 @@ def adapt_command_for_privilege(cmd, priv_mode):
     return cmd
 
 def main():
-    os.environ["AUTOKALI_PRIV_MODE"] = select_privilege_mode()
 
 
 
@@ -655,6 +654,7 @@ def main():
         show_indexed_tools_view(tools_db)
         return
 
+    os.environ["AUTOKALI_PRIV_MODE"] = select_privilege_mode()
     engine = configure_ai_engine()
 
     if mode == "3":
