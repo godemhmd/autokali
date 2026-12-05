@@ -8,7 +8,9 @@ class EvidenceCollector:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         clean_target = re.sub(r"[^a-zA-Z0-9.-]", "_", target.replace("http://", "").replace("https://", ""))[:50]
 
-        desktop = os.path.join(os.path.expanduser("~"), "Desktop")
+        sudo_u = os.environ.get("SUDO_USER")
+        real_home = os.path.join("/home", sudo_u) if sudo_u else os.path.expanduser("~")
+        desktop = os.path.join(real_home, "Desktop")
         if not os.path.exists(desktop):
             desktop = os.path.expanduser("~")
 
