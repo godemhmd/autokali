@@ -166,6 +166,11 @@ def ask_ai_raw(prompt, engine):
         res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
         return res.json()["candidates"][0]["content"]["parts"][0]["text"]
     else:
+        try:
+            requests.get("http://127.0.0.1:11434", timeout=1)
+        except Exception:
+            subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            import time; time.sleep(2)
         res = requests.post("http://127.0.0", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
         return res.json().get("response", "")
 
