@@ -4,7 +4,7 @@
 
 **وكيل ذكاء اصطناعي هجين ومستقل لأتمتة الاستطلاع الأمني، كشف الثغرات، والتحقق الآمن في بيئة كالي لينكس**
 
-*A hybrid, context-aware CLI AI agent for Kali Linux featuring Phase 0 OSINT recon, Discovery-to-PoC verification, adaptive privilege modes, and interactive HTML reporting.*
+*A hybrid, context-aware CLI AI agent for Kali Linux featuring Phase 0 OSINT recon, Discovery-to-PoC verification, adaptive privilege modes, and structured Markdown developer reporting.*
 
 ---
 
