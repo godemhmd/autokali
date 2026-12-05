@@ -1,4 +1,4 @@
-![AutoKali Banner](https://github.com)
+![AutoKali Banner](banner.png)
 
 # 🛡️ AutoKali v3.0 - Hybrid Autonomous AI Security Agent
 
@@ -43,7 +43,7 @@ bash install.sh
 
 ## 🖥 واجهة الأداة | Interface Preview
 
-![AutoKali Interface](https://github.com)
+![AutoKali Interface](preview.png)
 
 ---
 
