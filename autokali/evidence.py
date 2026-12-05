@@ -2,6 +2,14 @@ import os
 import re
 from datetime import datetime
 
+def _fix_owner(path):
+    uid, gid = os.environ.get("SUDO_UID"), os.environ.get("SUDO_GID")
+    if uid and gid and os.path.exists(path):
+        try:
+            os.chown(path, int(uid), int(gid))
+        except Exception:
+            pass
+
 class EvidenceCollector:
     def __init__(self, target: str, base_folder: str = None):
         self.target = target
@@ -16,6 +24,8 @@ class EvidenceCollector:
         self.audit_dir = os.path.join(parent_dir, f"AutoKali_Audit_{clean_target}_{timestamp}")
         self.raw_dir = os.path.join(self.audit_dir, "raw_evidence")
         os.makedirs(self.raw_dir, exist_ok=True)
+        _fix_owner(self.audit_dir)
+        _fix_owner(self.raw_dir)
         self.records = []
 
     def record_step(self, step_num: int, tool: str, command: str, reason: str, flags_info: str, exec_result: dict) -> dict:
@@ -34,6 +44,7 @@ class EvidenceCollector:
             f.write("=" * 60 + "\n\n")
             f.write(exec_result["combined_output"])
 
+        _fix_owner(raw_path)
         entry = {
             "step": step_num,
             "tool": tool,

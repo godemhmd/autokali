@@ -1,6 +1,14 @@
 import os
 from datetime import datetime
 
+def _fix_owner(path):
+    uid, gid = os.environ.get("SUDO_UID"), os.environ.get("SUDO_GID")
+    if uid and gid and os.path.exists(path):
+        try:
+            os.chown(path, int(uid), int(gid))
+        except Exception:
+            pass
+
 class ReporterRemediation:
     def __init__(self, target: str, target_type: str, priv_mode: str, audit_dir: str):
         self.target = target
@@ -46,4 +54,5 @@ class ReporterRemediation:
             for rec in records:
                 f.write(f"| {rec['step']} | `{rec['tool']}` | `{rec['status']}` | `{rec['exit_code']}` | `raw_evidence/{rec['raw_file']}` |\n")
 
+        _fix_owner(report_path)
         return report_path
