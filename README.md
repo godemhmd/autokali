@@ -1,3 +1,5 @@
+![AutoKali Banner](banner.png)
+
 # 🛡️ AutoKali v3.0.1 - Multi-Agent Autonomous AI Security Team
 
 **منصة تدقيق أمني هجينة ومستقلة تعمل ببنية فريق متعدد الوكلاء (Multi-Agent Architecture) في بيئة Kali Linux**
@@ -42,3 +44,9 @@ nohup ollama serve >/dev/null 2>&1 & sleep 2 && autokali  # التشغيل ال�
 
 ## ⚠️ إخلاء مسؤولية قانوني
 أداة **AutoKali** مخصصة للأغراض التعليمية والتدقيق المصرح به خطياً فقط. المطور غير مسؤول عن أي استخدام غير قانوني.
+
+---
+
+## 🖥️ واجهة الأداة | Interface Preview
+
+![AutoKali Preview](preview.png)
