@@ -34,7 +34,7 @@
 ## ⚡ التثبيت السريع | Quick Install
 
 ```bash
-git clone https://github.com
+git clone https://github.com/godemhmd/autokali.git
 cd autokali
 bash install.sh
 ```
