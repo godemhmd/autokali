@@ -253,13 +253,16 @@ def run_phase0_passive_recon(planner: PlannerValidator):
 
 def get_nuclei_templates_dir():
     candidates = [
+        os.path.expanduser("~/.local/nuclei-templates"),
         os.path.expanduser("~/nuclei-templates"),
+        "/root/.local/nuclei-templates",
         "/usr/share/nuclei-templates",
         "/opt/nuclei-templates"
     ]
     sudo_user = os.environ.get("SUDO_USER")
     if sudo_user:
-        candidates.insert(0, os.path.join("/home", sudo_user, "nuclei-templates"))
+        candidates.insert(0, os.path.join("/home", sudo_user, ".local", "nuclei-templates"))
+        candidates.insert(1, os.path.join("/home", sudo_user, "nuclei-templates"))
     for path in candidates:
         if os.path.isdir(path) and os.listdir(path):
             return path
