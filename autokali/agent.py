@@ -411,6 +411,61 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
 
     console.print(Panel(f"[bold green]✔ تم حفظ التقرير الشامل ودليل المبرمجين في: {file_path}[/bold green]", border_style="green"))
 
+def run_phase0_passive_recon(target):
+    import socket
+    clean_host = re.sub(r"^https?://", "", target).split("/")[0].split(":")[0].strip()
+    web_url = target if target.startswith(("http://", "https://")) else f"http://{clean_host}"
+    lines = [f"### المرحلة 0 (الاستطلاع السلبي وترويسات الأمان): `{clean_host}`"]
+    try:
+        ip_addr = socket.gethostbyname(clean_host)
+        lines.append(f"- **عنوان IP المحلول:** `{ip_addr}`")
+        try:
+            rdns = socket.gethostbyaddr(ip_addr)[0]
+            lines.append(f"- **الاسم العكسي (Reverse DNS):** `{rdns}`")
+        except Exception:
+            pass
+        try:
+            geo = requests.get(f"https://ipinfo.io{ip_addr}/json", timeout=5).json()
+            org = geo.get("org", "")
+            loc = f"{geo.get('city', '')}, {geo.get('country', '')}".strip(", ")
+            if org:
+                lines.append(f"- **مزود الاستضافة والنظام المستقل (ASN/ISP):** `{org}` ({loc})")
+        except Exception:
+            pass
+        try:
+            w_out = subprocess.run(["whois", ip_addr], capture_output=True, text=True, timeout=6).stdout
+            w_hits = [ln.strip() for ln in w_out.splitlines() if re.match(r"^(OrgName|NetRange|CIDR|netname|descr):", ln.strip(), re.I)][:4]
+            if w_hits:
+                lines.append("- **سجل WHOIS:** " + " | ".join(w_hits))
+        except Exception:
+            pass
+    except Exception:
+        lines.append("- **ملاحظة DNS:** تعذر حل اسم النطاق إلى IP مباشرة.")
+
+    try:
+        resp = requests.get(web_url, timeout=7, verify=False, allow_redirects=True)
+        srv = resp.headers.get("Server", "غير مكشوف")
+        xpb = resp.headers.get("X-Powered-By", "غير مكشوف")
+        lines.append(f"- **بصمة الخادم والتقنية:** Server=`{srv}` | X-Powered-By=`{xpb}`")
+        sec_headers = ["X-Frame-Options", "Content-Security-Policy", "Strict-Transport-Security", "X-Content-Type-Options"]
+        missing = [h for h in sec_headers if h not in resp.headers]
+        if missing:
+            lines.append(f"- **ترويسات الأمان المفقودة:** `{ ', '.join(missing) }`")
+    except Exception:
+        pass
+
+    for fname in ["robots.txt", "sitemap.xml"]:
+        try:
+            r_file = requests.get(f"{web_url.rstrip('/')}/{fname}", timeout=5, verify=False)
+            if r_file.status_code == 200 and len(r_file.text.strip()) > 0 and "<html" not in r_file.text[:120].lower():
+                interesting = [ln.strip() for ln in r_file.text.splitlines() if ln.strip() and not ln.strip().startswith("#")][:10]
+                if interesting:
+                    lines.append(f"- **محتوى `{fname}` المكتشف:** `{' | '.join(interesting)}`")
+        except Exception:
+            pass
+
+    return "\n".join(lines)
+
 def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder_name=None, resume_data=None):
     max_steps = 5 if intensity == "1" else 12
     start_step = resume_data["step"] if resume_data else 0
