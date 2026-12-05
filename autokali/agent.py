@@ -367,7 +367,7 @@ def run_audit_for_target(raw_target, tools_db, intensity, rate_limit, engine, pr
     evidence = EvidenceCollector(planner.raw_target, base_folder=folder_name)
     worker = ExecutionWorker(timeout=300)
     auditor = AuditorSanityChecker()
-    reporter = ReporterRemediation(planner.raw_target, planner.target_type, priv_mode, evidence.audit_dir)
+    reporter = ReporterRemediation(planner.raw_target, planner.target_type, priv_mode, evidence.report_path)
 
     max_steps = 5 if intensity == "1" else 10
     start_step = resume_data["step"] if resume_data else 0
@@ -438,8 +438,7 @@ def run_audit_for_target(raw_target, tools_db, intensity, rate_limit, engine, pr
 
     console.print(Panel(
         f"[bold green]✔ اكتمل عمل الفريق بنجاح![/bold green]\n"
-        f"- [bold cyan]التقرير النهائي (Markdown):[/bold cyan] {report_path}\n"
-        f"- [bold yellow]مجلد الأدلة الخام:[/bold yellow] {evidence.raw_dir}",
+        f"- [bold cyan]التقرير النهائي الموحد (Markdown):[/bold cyan] {report_path}",
         border_style="green"
     ))
 
