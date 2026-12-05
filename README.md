@@ -1,4 +1,4 @@
-![AutoKali Banner](banner.png)
+![AutoKali Banner](https://github.com)
 
 # 🛡️ AutoKali v3.0 - Hybrid Autonomous AI Security Agent
 
@@ -34,7 +34,7 @@
 ## ⚡ التثبيت السريع | Quick Install
 
 ```bash
-git clone https://github.com/godemhmd/autokali.git
+git clone https://github.com
 cd autokali
 bash install.sh
 ```
@@ -43,7 +43,7 @@ bash install.sh
 
 ## 🖥 واجهة الأداة | Interface Preview
 
-![AutoKali Interface](preview.png)
+![AutoKali Interface](https://github.com)
 
 ---
 
