@@ -504,49 +504,6 @@ def run_phase0_passive_recon(target):
 
     return "\n".join(lines)
 
-def generate_html_report(target, steps_log, summary, md_path):
-    import html as html_lib
-    html_path = md_path.rsplit(".", 1)[0] + ".html"
-    steps_html = ""
-    for idx, s in enumerate(steps_log, 1):
-        t_name = html_lib.escape(str(s.get("tool", "")))
-        t_cmd = html_lib.escape(str(s.get("command", "")))
-        t_reason = html_lib.escape(str(s.get("reason", "")))
-        t_out = html_lib.escape(str(s.get("output", ""))[:4000])
-        steps_html += (
-            f'<div class="step-card">'
-            f'<div class="step-header"><span class="badge">المرحلة {idx}</span> <strong>{t_name}</strong></div>'
-            f'<p class="reason">{t_reason}</p>'
-            f'<pre class="cmd">$ {t_cmd}</pre>'
-            f'<details><summary>عرض المخرجات الفعلية</summary><pre class="out">{t_out}</pre></details>'
-            f'</div>'
-        )
-
-    safe_summary = html_lib.escape(summary).replace("\n", "<br>")
-    page = (
-        f'<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">'
-        f'<title>تقرير AutoKali الأمني - {html_lib.escape(target)}</title>'
-        f'<style>'
-        f'body {{ font-family: Tahoma, Arial, sans-serif; background: #0d1117; color: #c9d1d9; margin: 0; padding: 24px; line-height: 1.7; }}'
-        f'.container {{ max-width: 1050px; margin: auto; }}'
-        f'.header {{ background: linear-gradient(135deg, #161b22, #1f2937); border: 1px solid #30363d; border-radius: 12px; padding: 24px; margin-bottom: 24px; }}'
-        f'h1 {{ color: #58a6ff; margin: 0 0 8px 0; }}'
-        f'.section {{ background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; margin-bottom: 20px; }}'
-        f'.step-card {{ background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 14px; margin-bottom: 12px; }}'
-        f'.badge {{ background: #238636; color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 12px; margin-left: 8px; }}'
-        f'pre.cmd {{ background: #161b22; color: #79c0ff; padding: 10px; border-radius: 6px; overflow-x: auto; direction: ltr; text-align: left; }}'
-        f'pre.out {{ background: #010409; color: #8b949e; padding: 10px; border-radius: 6px; overflow-x: auto; direction: ltr; text-align: left; max-height: 320px; }}'
-        f'summary {{ cursor: pointer; color: #58a6ff; font-weight: bold; }}'
-        f'</style></head><body><div class="container">'
-        f'<div class="header"><h1>🛡️ تقرير التدقيق الأمني الشامل (AutoKali v3.0)</h1><div>الهدف المفحوص: <strong>{html_lib.escape(target)}</strong></div></div>'
-        f'<div class="section"><h2>1. التحليل الأمني ودليل الإصلاح للمبرمجين</h2><div>{safe_summary}</div></div>'
-        f'<div class="section"><h2>2. السجل الكامل للأدوات والمخرجات (Proof-of-Concept)</h2>{steps_html}</div>'
-        f'</div></body></html>'
-    )
-    with open(html_path, "w", encoding="utf-8") as hf:
-        hf.write(page)
-    return html_path
-
 def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder_name=None, resume_data=None):
     max_steps = 5 if intensity == "1" else 12
     start_step = resume_data["step"] if resume_data else 0
@@ -606,12 +563,7 @@ def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder
         })
 
     final_summary = generate_developer_report(target, steps_log, engine) if steps_log else "لم يتم تنفيذ أي أوامر فحص."
-    md_p = save_report_to_desktop(target, steps_log, final_summary, folder_name)
-    try:
-        hp = generate_html_report(target, steps_log, final_summary, md_p)
-        console.print(f"[bold cyan]✔ تقرير HTML: {hp}[/bold cyan]")
-    except Exception as e:
-        console.print(f"[yellow]HTML Error: {e}[/yellow]")
+    save_report_to_desktop(target, steps_log, final_summary, folder_name)
     if os.path.exists(SESSION_PATH):
         os.remove(SESSION_PATH)
 
