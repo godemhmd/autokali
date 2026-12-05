@@ -263,7 +263,7 @@ def decide_next_step(tools_db, planner: PlannerValidator, history, executed_cmds
 {{"category": "اسم_المجال", "reason": "السبب", "done": false}}"""
 
     res_cat = ask_ai_hybrid(prompt_cat, engine)
-    if res_cat.get("done") and len(executed_cmds) > 0:
+    if res_cat.get("done") and "nmap" in used_tools:
         return {"done": True}
 
     chosen_cat = res_cat.get("category", "").strip()
