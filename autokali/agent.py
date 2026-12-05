@@ -1,3 +1,4 @@
+import sys
 import shutil
 import re, os, json, tempfile, subprocess, requests, pyfiglet
 from openai import OpenAI
@@ -172,6 +173,7 @@ def is_safe_to_autorun(cmd, tools_db=None):
     return True, "آمن" 
 
 def execute_command_auto(cmd):
+    cmd = adapt_command_for_privilege(cmd, os.environ.get("AUTOKALI_PRIV_MODE", "user"))
     safe, reason = is_safe_to_autorun(cmd)
     if not safe:
         return f"[تنبيه النظام]: {reason}"
@@ -594,6 +596,25 @@ def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder
     save_report_to_desktop(target, steps_log, final_summary, folder_name)
     if os.path.exists(SESSION_PATH):
         os.remove(SESSION_PATH)
+
+def select_privilege_mode():
+    is_root = (os.geteuid() == 0)
+    current_label = "Root (صلاحيات كاملة)" if is_root else "Normal User (مستخدم عادي آمن)"
+    console.print(f"\n[bold yellow]━━━ وضع الصلاحيات الحالي: {current_label} ━━━[/bold yellow]")
+    console.print("[1] الاستمرار بوضع المستخدم العادي الآمن (تكييف أوامر Nmap تلقائياً دون الحاجة لـ Root)")
+    console.print("[2] تفعيل وضع Root العميق (للفحص الخفي -sS واكتشاف نظام التشغيل -O وفحص UDP)")
+    p_choice = Prompt.ask("اختر وضع التشغيل [1/2]", choices=["1", "2"], default="2" if is_root else "1")
+    if p_choice == "2" and not is_root:
+        console.print("[bold cyan]جاري طلب صلاحيات sudo لإعادة التشغيل بوضع Root العميق...[/bold cyan]")
+        os.execvp("sudo", ["sudo", "-E", sys.executable, "-m", "autokali.agent"])
+    return "root" if (p_choice == "2" or is_root) else "user"
+
+def adapt_command_for_privilege(cmd, priv_mode):
+    if priv_mode == "user" and cmd.strip().startswith("nmap"):
+        cmd = re.sub(r"\s-sS\b", " -sT", cmd)
+        cmd = re.sub(r"\s-O\b", "", cmd)
+        cmd = re.sub(r"\s-sU\b", "", cmd)
+    return cmd
 
 def main():
 
