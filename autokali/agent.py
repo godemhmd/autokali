@@ -164,16 +164,22 @@ def ask_ai_raw(prompt, engine):
             err_msg = data.get("error", {}).get("message", res.text[:250]) if isinstance(data.get("error"), dict) else str(data.get("error", res.text[:250]))
             raise RuntimeError(f"HTTP {res.status_code} ({endpoint}): {err_msg}")
         return data["choices"][0]["message"]["content"] or ""
+    elif engine["type"] == "gemini":
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{engine['model']}:generateContent?key={engine['key']}"
         res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
-        return res.json()["candidates"][0]["content"]["parts"][0]["text"]
+        data = res.json()
+        if res.status_code != 200 or "candidates" not in data:
+            raise RuntimeError(f"Gemini HTTP {res.status_code}: {data}")
+        return data["candidates"][0]["content"]["parts"][0]["text"]
     else:
+        if not shutil.which("ollama"):
+            raise RuntimeError("Ollama غير مثبت محلياً. اختر محركاً سحابياً (1-5).")
         try:
             requests.get("http://127.0.0.1:11434", timeout=1)
         except Exception:
             subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             import time; time.sleep(2)
-        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
+        res = requests.post("http://127.0.0", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
         return res.json().get("response", "")
 
 def ask_ai_hybrid(prompt, engine):
