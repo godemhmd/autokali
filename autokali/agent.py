@@ -234,6 +234,28 @@ def run_phase0_passive_recon(planner: PlannerValidator):
 
     return "\n".join(lines)
 
+
+def get_nuclei_templates_dir():
+    candidates = [
+        os.path.expanduser("~/nuclei-templates"),
+        "/usr/share/nuclei-templates",
+        "/opt/nuclei-templates"
+    ]
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user:
+        candidates.insert(0, os.path.join("/home", sudo_user, "nuclei-templates"))
+    for path in candidates:
+        if os.path.isdir(path) and os.listdir(path):
+            return path
+    try:
+        subprocess.run(["nuclei", "-update-templates", "-silent"], timeout=90, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for path in candidates:
+            if os.path.isdir(path) and os.listdir(path):
+                return path
+    except Exception:
+        pass
+    return None
+
 def discover_parameterized_urls(base_url, history_text=""):
     urls = re.findall(r"https?://[^\s'\"<>]+\?[^\s'\"<>]+=[^\s'\"<>]*", history_text)
     try:
@@ -327,11 +349,11 @@ def decide_next_step(tools_db, planner: PlannerValidator, history, executed_cmds
         "whatweb": f"whatweb -a 3 {t_url}",
         "nikto": f"nikto -h {t_url} -maxtime 90s",
         "gobuster": f"gobuster dir -u {t_url} -w /usr/share/wordlists/dirb/common.txt -q -t 20",
-        "dirb": f"dirb {t_url} /usr/share/wordlists/dirb/common.txt -S -r",
+        "dirb": f"dirb {t_url} /usr/share/wordlists/dirb/common.txt -S -r -z 1",
         "ffuf": f"ffuf -u {t_url}/FUZZ -w /usr/share/wordlists/dirb/common.txt -mc 200,301,403 -s",
         "sslscan": f"sslscan --no-colour {clean_host}",
         "enum4linux": f"enum4linux -a {clean_host}",
-        "nuclei": f"nuclei -u {t_url} -severity low,medium,high,critical -silent",
+        "nuclei": f"nuclei -u {t_url} -t {get_nuclei_templates_dir()} -severity low,medium,high,critical -silent" if get_nuclei_templates_dir() else f"nuclei -u {t_url} -severity low,medium,high,critical -silent",
         "searchsploit": f"searchsploit {next((m.group(1) for m in [re.search(r'(Apache/[0-9.]+|nginx/[0-9.]+|PHP/[0-9.]+|OpenSSH[_ ][0-9.]+|Microsoft-IIS/[0-9.]+)', history, re.IGNORECASE)] if m), 'Apache 2.4').replace('/', ' ')}",
         "sqlmap": f"sqlmap -u {poc_url} --crawl=2 --forms --batch --level=3 --risk=2 --current-user --is-dba --dbs"
     }
