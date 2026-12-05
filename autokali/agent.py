@@ -285,7 +285,8 @@ def decide_next_step(tools_db, planner: PlannerValidator, history, executed_cmds
     elif "nmap" in used_tools:
         has_web = any(p in history for p in ["80/tcp", "443/tcp", "8080/tcp", "8443/tcp", "http"])
         has_smb = any(p in history for p in ["445/tcp", "139/tcp", "microsoft-ds", "netbios"])
-        web_avail = [t for t in ["whatweb", "nikto", "gobuster"] if shutil.which(t) and t not in used_tools]
+        dir_done = any(t in used_tools for t in ["gobuster", "ffuf", "dirb"])
+        web_avail = [t for t in ["whatweb", "nikto", "gobuster"] if shutil.which(t) and t not in used_tools and not (t == "gobuster" and dir_done)]
         vuln_avail = [t for t in ["nuclei", "searchsploit"] if shutil.which(t) and t not in used_tools]
         sqli_avail = [t for t in ["sqlmap"] if shutil.which(t) and t not in used_tools]
         smb_avail = [t for t in ["enum4linux"] if shutil.which(t) and t not in used_tools]
@@ -327,6 +328,7 @@ def decide_next_step(tools_db, planner: PlannerValidator, history, executed_cmds
         "nikto": f"nikto -h {t_url} -maxtime 90s",
         "gobuster": f"gobuster dir -u {t_url} -w /usr/share/wordlists/dirb/common.txt -q -t 20",
         "dirb": f"dirb {t_url} /usr/share/wordlists/dirb/common.txt -S -r",
+        "ffuf": f"ffuf -u {t_url}/FUZZ -w /usr/share/wordlists/dirb/common.txt -mc 200,301,403 -s",
         "sslscan": f"sslscan --no-colour {clean_host}",
         "enum4linux": f"enum4linux -a {clean_host}",
         "nuclei": f"nuclei -u {t_url} -silent",

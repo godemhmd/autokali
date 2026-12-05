@@ -1,3 +1,4 @@
+import re
 import os
 import shlex
 import tempfile
@@ -38,7 +39,8 @@ class ExecutionWorker:
                 capture_output=True, text=True, timeout=self.timeout,
                 start_new_session=True, env=self.safe_env
             )
-            combined = proc.stdout if proc.stdout else proc.stderr
+            raw_out = proc.stdout if proc.stdout else proc.stderr
+            combined = re.sub(r"\x1b\[[0-9;]*m", "", raw_out or "")
             if proc.stdout and proc.stderr and proc.returncode != 0:
                 combined = f"{proc.stdout}\n[STDERR]\n{proc.stderr}"
 
