@@ -240,13 +240,18 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
         has_web = any(p_str in history for p_str in ["80/tcp", "443/tcp", "8080/tcp", "8443/tcp", "http"])
         has_smb = any(p_str in history for p_str in ["445/tcp", "139/tcp", "microsoft-ds", "netbios"])
         web_avail = [t for t in ["whatweb", "nikto", "gobuster"] if shutil.which(t) and t not in used_tools]
+        sqli_avail = [t for t in ["sqlmap"] if shutil.which(t) and t not in used_tools]
         smb_avail = [t for t in ["enum4linux"] if shutil.which(t) and t not in used_tools]
         vuln_avail = [t for t in ["nuclei", "searchsploit"] if shutil.which(t) and t not in used_tools]
         if has_web and web_avail:
             chosen_cat = "2_Web_Auditing"
+        elif has_web and "nuclei" in vuln_avail:
+            chosen_cat = "4_Vuln_and_Exploit"
+        elif has_web and sqli_avail:
+            chosen_cat = "3_Database_and_SQLi"
         elif has_smb and smb_avail:
             chosen_cat = "5_SMB_and_Internal"
-        elif vuln_avail:
+        elif "searchsploit" in vuln_avail:
             chosen_cat = "4_Vuln_and_Exploit"
         else:
             return {"done": True}
@@ -310,8 +315,8 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
         "sslscan": f"sslscan --no-colour {target}",
         "enum4linux": f"enum4linux -a {target}",
         "nuclei": f"nuclei -u {t_url} -silent",
-        "searchsploit": "searchsploit Apache 2.4",
-        "sqlmap": f"sqlmap -u {t_url} --batch --forms --crawl=2 --current-user --is-dba --dbs"
+        "searchsploit": f"searchsploit {next((m.group(1) for m in [re.search(r"(Apache/[0-9.]+|nginx/[0-9.]+|PHP/[0-9.]+|OpenSSH[_ ][0-9.]+|Microsoft-IIS/[0-9.]+)", history, re.IGNORECASE)] if m), "Apache 2.4").replace("/", " ")}",
+        "sqlmap": f"sqlmap -u {t_url} --batch --forms --crawl=2 --level=2 --risk=2 --current-user --is-dba --dbs --tables"
     }
     if chosen_tool in safe_templates:
         clean_cmd = safe_templates[chosen_tool]
