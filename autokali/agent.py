@@ -162,7 +162,7 @@ def ask_ai_raw(prompt, engine):
             raise RuntimeError(f"HTTP {res.status_code} ({endpoint}): {err_msg}")
         return data["choices"][0]["message"]["content"] or ""
     elif engine["type"] == "gemini":
-        url = f"https://googleapis.com{engine['model']}:generateContent?key={engine['key']}"
+        url = f"https://https://googleapis.com/v1beta/models/{engine['model']}:generateContent?key={engine['key']}"
         res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
         return res.json()["candidates"][0]["content"]["parts"][0]["text"]
     else:
@@ -171,7 +171,7 @@ def ask_ai_raw(prompt, engine):
         except Exception:
             subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             import time; time.sleep(2)
-        res = requests.post("http://127.0.0", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
+        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
         return res.json().get("response", "")
 
 def ask_ai_hybrid(prompt, engine):
