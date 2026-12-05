@@ -188,7 +188,27 @@ def execute_command_auto(cmd):
         except Exception as e:
             return f"خطأ أثناء التنفيذ: {str(e)}"
 
+def discover_parameterized_urls(base_url, history_text=""):
+    urls = []
+    if not base_url.startswith(("http://", "https://")):
+        base_url = "http://" + base_url
+    found_in_hist = re.findall(r"https?://[^\s\x27\x22<>]+\?[^\s\x27\x22<>]+=[^\s\x27\x22<>]*", history_text)
+    urls.extend(found_in_hist)
+    try:
+        r = requests.get(base_url, timeout=8, verify=False)
+        hrefs = re.findall(r"href=[\x27\x22]([^\x27\x22]+\?[^\x27\x22]+=[^\x27\x22]*)[\x27\x22]", r.text, re.IGNORECASE)
+        for h in hrefs:
+            if h.startswith("http"):
+                urls.append(h)
+            else:
+                urls.append(base_url.rstrip("/") + "/" + h.lstrip("/"))
+    except Exception:
+        pass
+    clean_urls = list(dict.fromkeys(urls))
+    return clean_urls[0] if clean_urls else base_url
+
 def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_limit, engine):
+    poc_url = discover_parameterized_urls(target, history)
     used_tools = [c.split()[0] for c in executed_cmds if c.strip()]
     if "nmap" in used_tools and ("All 1000 scanned ports" in history or "0 hosts up" in history):
         return {"done": True}
@@ -316,7 +336,7 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
         "enum4linux": f"enum4linux -a {target}",
         "nuclei": f"nuclei -u {t_url} -silent",
         "searchsploit": f"searchsploit {next((m.group(1) for m in [re.search(r"(Apache/[0-9.]+|nginx/[0-9.]+|PHP/[0-9.]+|OpenSSH[_ ][0-9.]+|Microsoft-IIS/[0-9.]+)", history, re.IGNORECASE)] if m), "Apache 2.4").replace("/", " ")}",
-        "sqlmap": f"sqlmap -u {t_url} --batch --forms --crawl=2 --level=2 --risk=2 --current-user --is-dba --dbs --tables"
+        "sqlmap": f"sqlmap -u {poc_url} --crawl=2 --forms --batch --level=3 --risk=2 --current-user --is-dba --dbs --tables"
     }
     if chosen_tool in safe_templates:
         clean_cmd = safe_templates[chosen_tool]
