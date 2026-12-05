@@ -8,7 +8,7 @@ FORBIDDEN_PATTERNS = [";", "&&", "||", "|", "`", "$", ">", "<", "\n", "\r", "rm 
 
 class PlannerValidator:
     def __init__(self, raw_target: str, priv_mode: str = "user"):
-        self.raw_target = raw_target.strip()
+        self.raw_target = raw_target.strip().strip("\x27\",.;()[]{} ")
         self.priv_mode = priv_mode
         self.target_type = "INVALID"
         self.clean_host = ""

@@ -508,17 +508,22 @@ def main():
     rate_limit = Prompt.ask("سرعة الطلبات ([1] هادئ / [2] متوازن / [3] سريع)", choices=["1", "2", "3"], default="2")
 
     if mode == "1":
-        target = Prompt.ask("\n[bold green]أدخل عنوان IP أو رابط الهدف[/bold green]").strip()
-        if target:
+        while True:
+            target = Prompt.ask("\n[bold green]أدخل عنوان IP أو رابط الهدف (أو اكتب 0 للخروج)[/bold green]").strip()
+            if target in ("0", "exit", "quit"):
+                return
+            if not target:
+                continue
             p_check = PlannerValidator(target, priv_mode=priv_mode)
             if not p_check.is_valid:
                 for e in p_check.validation_errors:
-                    console.print(f"[bold red]✘ {e}[/bold red]")
-                return
+                    console.print(f"[bold red]✘ {e} — حاول مجدداً.[/bold red]")
+                continue
             if not p_check.is_local_scope():
                 if not Confirm.ask("[bold red]تنبيه: الهدف خارج النطاق المحلي، هل تؤكد امتلاكك تصريحاً بفحصه؟[/bold red]"):
                     return
-            run_audit_for_target(target, tools_db, intensity, rate_limit, engine, priv_mode=priv_mode)
+            run_audit_for_target(p_check.raw_target, tools_db, intensity, rate_limit, engine, priv_mode=priv_mode)
+            break
 
     elif mode == "2":
         raw_input = Prompt.ask("\n[bold green]أدخل مسار ملف الأهداف (مثل targets.txt) أو قائمة أهداف مفصولة بفاصلة[/bold green]").strip()
