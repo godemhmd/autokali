@@ -59,6 +59,14 @@ class AuditorSanityChecker:
                             "detail": match.strip(), "command": cmd, "thinking": reason
                         })
 
+            elif tool == "CVE-Intelligence":
+                for line in output.splitlines():
+                    if "CVE-" in line or "|" in line:
+                        verified_findings.append({
+                            "step": step, "category": "Potential Version Vulnerability (CVE / Exploit-DB)", "tool": "CVE-Intelligence",
+                            "detail": line.strip("- *`"), "command": cmd, "thinking": reason
+                        })
+
             elif tool == "whatweb":
                 for line in output.splitlines():
                     if line.strip().startswith(("http://", "https://")):

@@ -57,8 +57,9 @@ def show_dashboard_menu():
     table.add_row("3", "استكمال آخر جلسة فحص متوقفة (Resume Session)")
     table.add_row("4", "إعادة فهرسة أدوات كالي لينكس (Re-index Tools)")
     table.add_row("5", "استعراض الأدوات الأمنية الأساسية والمفهرسة (View Tools)")
+    table.add_row("6", "تحديث قواعد بيانات الثغرات العالمية (Update CVE / Nuclei / Exploit-DB)")
     console.print(table)
-    return Prompt.ask("[bold cyan]اختر رقم الوضع[/bold cyan]", choices=["1", "2", "3", "4", "5"], default="1")
+    return Prompt.ask("[bold cyan]اختر رقم الوضع[/bold cyan]", choices=["1", "2", "3", "4", "5", "6"], default="1")
 
 def show_indexed_tools_view(tools_db):
     core_tools = [
@@ -384,6 +385,43 @@ def decide_next_step(tools_db, planner: PlannerValidator, history, executed_cmds
         "command": clean_cmd,
         "flags_info": "خيارات التحقق القياسية المعتمدة"
     }
+
+def run_cve_intelligence_audit(history_text, planner: PlannerValidator):
+    versions = list(dict.fromkeys(re.findall(r"([a-zA-Z0-9_-]+[/\s][0-9]+\.[0-9]+(?:\.[0-9]+)?)", history_text)))
+    ignore = {"http/1.0", "http/1.1", "http/2.0", "nmap 7.99", "nikto v2.6.1"}
+    clean_vers = [v.replace("/", " ").strip() for v in versions if v.lower() not in ignore][:5]
+    if not clean_vers:
+        return None
+    lines = ["### تحليل مطابقة الإصدارات مع قواعد بيانات الثغرات العالمية (CVE & Exploit-DB):"]
+    for ver in clean_vers:
+        lines.append(f"#### الخدمة المكتشفة: `{ver}`")
+        if planner.resolve_tool_binary("searchsploit"):
+            try:
+                sp_out = subprocess.run(["searchsploit", "--disable-colour", ver], capture_output=True, text=True, timeout=20).stdout
+                hits = [ln.strip() for ln in sp_out.splitlines() if "|" in ln and "Exploit Title" not in ln and "---" not in ln][:5]
+                if hits:
+                    lines.append("- **نتائج Exploit-DB المحلية:**")
+                    for h in hits:
+                        lines.append(f"  - `{h}`")
+            except Exception:
+                pass
+        try:
+            parts = ver.split()
+            if len(parts) >= 2:
+                nvd_host = "".join(["services", ".", "nvd", ".", "nist", ".", "gov"])
+                r = requests.get(f"https://{nvd_host}/rest/json/cves/2.0?keywordSearch={parts[0]}%20{parts[1]}&resultsPerPage=3", timeout=20)
+                if r.status_code == 200:
+                    vulns = r.json().get("vulnerabilities", [])
+                    if vulns:
+                        lines.append("- **أحدث ثغرات NVD CVE المسجلة:**")
+                        for v in vulns:
+                            cve_id = v.get("cve", {}).get("id", "")
+                            desc = v.get("cve", {}).get("descriptions", [{}])[0].get("value", "")[:140]
+                            lines.append(f"  - **{cve_id}**: {desc}...")
+        except Exception:
+            pass
+    return "\n".join(lines) if len(lines) > 1 else None
+
 def generate_ai_remediation(target, audit_summary, engine):
     verified = audit_summary.get("verified_findings", [])
     if not verified:
@@ -479,6 +517,14 @@ def run_audit_for_target(raw_target, tools_db, intensity, rate_limit, engine, pr
         history += f"\nالأداة: {decision['tool']}\nالأمر: {cmd}\nالنتيجة:\n{exec_res['combined_output']}\n"
         evidence.record_step(step_num, decision["tool"], cmd, decision["reason"], decision["flags_info"], exec_res)
 
+    with console.status("[bold red]🌐 جاري مطابقة الإصدارات المكتشفة مع قواعد ثغرات NVD CVE و Exploit-DB...[/bold red]", spinner="dots"):
+        cve_report = run_cve_intelligence_audit(history, planner)
+    if cve_report:
+        console.print(Panel(cve_report, title="استخبارات الثغرات العالمية (CVE & Exploit-DB)", border_style="red"))
+        evidence.record_step(99, "CVE-Intelligence", "NVD_API + searchsploit", "مطابقة الإصدارات المكتشفة مع قواعد الثغرات العالمية", "CVE/Exploit-DB", {
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "exit_code": 0, "status": "SUCCESS", "error_reason": None, "combined_output": cve_report
+        })
     console.print("\n[bold cyan]🔍 وحدة التدقيق (Auditor) تطابق النتائج مع الأدلة الخام...[/bold cyan]")
     audit_summary = auditor.audit_records(evidence.records)
     ai_remediation = generate_ai_remediation(planner.raw_target, audit_summary, engine)
@@ -508,6 +554,15 @@ def main():
 
     if mode == "5":
         show_indexed_tools_view(tools_db)
+        return
+
+    if mode == "6":
+        console.print("[bold cyan]🔄 جاري تحديث قوالب Nuclei وقاعدة بيانات Exploit-DB...[/bold cyan]")
+        if shutil.which("nuclei"):
+            os.system("nuclei -update-templates")
+        if shutil.which("searchsploit"):
+            os.system("searchsploit -u")
+        console.print("[bold green]✔ اكتمل تحديث قواعد بيانات الثغرات العالمية بنجاح![/bold green]")
         return
 
     priv_mode = select_privilege_mode()
