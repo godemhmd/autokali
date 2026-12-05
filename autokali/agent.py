@@ -136,7 +136,7 @@ def configure_ai_engine():
             api_key = Prompt.ask("[bold blue]أدخل مفتاح Google Gemini API[/bold blue]").strip()
             config["gemini_key"] = api_key
         save_json(CONFIG_PATH, config)
-        return {"type": "gemini", "key": api_key, "model": "gemini-2.5-flash"}
+        return {"type": "gemini", "key": api_key, "model": "gemini-3.5-flash-lite"}
     else:
         model_name = Prompt.ask("اسم نموذج Ollama المحلي", default=config.get("ollama_model", "qwen2.5-coder:1.5b"))
         config["ollama_model"] = model_name
@@ -179,7 +179,7 @@ def ask_ai_raw(prompt, engine):
         except Exception:
             subprocess.Popen(["ollama", "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             import time; time.sleep(2)
-        res = requests.post("http://127.0.0", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
+        res = requests.post("http://127.0.0.1:11434/api/generate", json={"model": engine["model"], "prompt": prompt, "stream": False, "options": {"num_ctx": 2048, "temperature": 0.1}}, timeout=600)
         return res.json().get("response", "")
 
 def ask_ai_hybrid(prompt, engine):
