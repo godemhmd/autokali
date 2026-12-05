@@ -45,7 +45,8 @@ def get_tool_help(tool_name):
                 capture_output=True,
                 text=True,
                 timeout=2,
-                start_new_session=True
+                start_new_session=True,
+                cwd="/tmp"
             )
             output = res.stdout if res.stdout else res.stderr
             if output and len(output.strip()) > 30:

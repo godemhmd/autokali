@@ -1,4 +1,7 @@
 import sys
+import shlex
+import urllib3
+urllib3.disable_warnings()
 import shutil
 import re, os, json, tempfile, subprocess, requests, pyfiglet
 from openai import OpenAI
@@ -12,7 +15,7 @@ console = Console()
 DB_PATH = os.path.join(os.path.expanduser("~"), ".kali_auto_db.json")
 CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".autokali_config.json")
 SESSION_PATH = os.path.join(os.path.expanduser("~"), ".autokali_session.json")
-FORBIDDEN_PATTERNS = [";", "&&", "||", "|", "`", "\\$", ">", "<", "rm ", "mkfs", "dd ", "chmod", "chown", "wget ", "curl -o", "mv ", "cp "]
+FORBIDDEN_PATTERNS = [";", "&&", "||", "|", "`", "$", ">", "<", "rm ", "mkfs", "dd ", "chmod", "chown", "wget ", "curl -o", "mv ", "cp "]
 
 def load_json(path, default=None):
     if os.path.exists(path):
@@ -26,7 +29,7 @@ def save_json(path, data):
 
 def show_banner(tools_count):
     console.clear()
-    banner = pyfiglet.figlet_format("AUTO-KALI v2", font="slant")
+    banner = pyfiglet.figlet_format("AUTO-KALI v3", font="slant")
     console.print(f"[bold red]{banner}[/bold red]")
     console.print(Panel.fit(
         f"[bold cyan]Hybrid Autonomous AI Security Auditing Platform (v3.0.0 - Kali Legend Edition)[/bold cyan]\n"
@@ -182,7 +185,7 @@ def execute_command_auto(cmd):
     os.makedirs(work_dir, exist_ok=True)
     with console.status(f"[bold yellow]⚡ جاري التنفيذ: {cmd}[/bold yellow]", spinner="dots"):
         try:
-            res = subprocess.run(cmd, shell=True, cwd=work_dir, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, start_new_session=True, env=safe_env)
+            res = subprocess.run(shlex.split(cmd), shell=False, cwd=work_dir, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, start_new_session=True, env=safe_env)
             output = res.stdout if res.stdout else res.stderr
             return output[:4500] if output else "تم التنفيذ بنجاح بدون مخرجات."
         except subprocess.TimeoutExpired:
@@ -270,7 +273,7 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
         elif has_web and "nuclei" in vuln_avail:
             chosen_cat = "4_Vuln_and_Exploit"
         elif has_web and sqli_avail:
-            chosen_cat = "3_Database_and_SQLi"
+            chosen_cat = "2_Web_Auditing"
         elif has_smb and smb_avail:
             chosen_cat = "5_SMB_and_Internal"
         elif "searchsploit" in vuln_avail:
@@ -334,8 +337,8 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
         "nikto": f"nikto -h {t_url} -maxtime 90s",
         "gobuster": f"gobuster dir -u {t_url} -w /usr/share/wordlists/dirb/common.txt -q -t 20",
         "dirb": f"dirb {t_url} /usr/share/wordlists/dirb/common.txt -S -r",
-        "sslscan": f"sslscan --no-colour {target}",
-        "enum4linux": f"enum4linux -a {target}",
+        "sslscan": f"sslscan --no-colour {clean_host}",
+        "enum4linux": f"enum4linux -a {clean_host}",
         "nuclei": f"nuclei -u {t_url} -silent",
         "searchsploit": f"searchsploit {next((m.group(1) for m in [re.search(r"(Apache/[0-9.]+|nginx/[0-9.]+|PHP/[0-9.]+|OpenSSH[_ ][0-9.]+|Microsoft-IIS/[0-9.]+)", history, re.IGNORECASE)] if m), "Apache 2.4").replace("/", " ")}",
         "sqlmap": f"sqlmap -u {poc_url} --crawl=2 --forms --batch --level=3 --risk=2 --current-user --is-dba --dbs --tables"
@@ -394,7 +397,7 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
         os.makedirs(desktop_path, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     clean_target = target.replace("http://", "").replace("https://", "").replace("/", "_").replace(":", "_")
-    file_path = os.path.join(desktop_path, f"AutoKali_v2_{clean_target}_{timestamp}.md")
+    file_path = os.path.join(desktop_path, f"AutoKali_v3_{clean_target}_{timestamp}.md")
 
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(f"# 🛡️ تقرير التدقيق الأمني الشامل ودليل الإصلاح للمبرمجين (AutoKali v3.0 - Kali Legend Edition)\n\n")
@@ -412,6 +415,7 @@ def save_report_to_desktop(target, steps_log, summary, folder_name=None):
             f.write(f"```text\n{step['output']}\n```\n\n")
 
     console.print(Panel(f"[bold green]✔ تم حفظ التقرير الشامل ودليل المبرمجين في: {file_path}[/bold green]", border_style="green"))
+    return file_path
 
 def run_phase0_passive_recon(target):
     import socket
@@ -504,14 +508,14 @@ def generate_html_report(target, steps_log, summary, md_path):
     import html as html_lib
     html_path = md_path.rsplit(".", 1)[0] + ".html"
     steps_html = ""
-    for s in steps_log:
+    for idx, s in enumerate(steps_log, 1):
         t_name = html_lib.escape(str(s.get("tool", "")))
-        t_cmd = html_lib.escape(str(s.get("cmd", "")))
+        t_cmd = html_lib.escape(str(s.get("command", "")))
         t_reason = html_lib.escape(str(s.get("reason", "")))
         t_out = html_lib.escape(str(s.get("output", ""))[:4000])
         steps_html += (
             f'<div class="step-card">'
-            f'<div class="step-header"><span class="badge">المرحلة {s.get("step", "")}</span> <strong>{t_name}</strong></div>'
+            f'<div class="step-header"><span class="badge">المرحلة {idx}</span> <strong>{t_name}</strong></div>'
             f'<p class="reason">{t_reason}</p>'
             f'<pre class="cmd">$ {t_cmd}</pre>'
             f'<details><summary>عرض المخرجات الفعلية</summary><pre class="out">{t_out}</pre></details>'
@@ -551,6 +555,15 @@ def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder
     executed_cmds = set(resume_data["executed_cmds"]) if resume_data else set()
 
     console.print(Panel(f"[bold cyan]بدء التدقيق الفضولي والتحقق العميق على الهدف: {target}[/bold cyan]", border_style="cyan"))
+
+    if start_step == 0 and not history:
+        p0 = run_phase0_passive_recon(target)
+        console.print(Panel(p0, title="المرحلة 0 (OSINT)", border_style="blue"))
+        history += p0 + "\n"
+        steps_log.append({
+            "tool": "Phase-0-OSINT", "command": f"passive_recon({target})",
+            "reason": "استطلاع سلبي", "flags_info": "آمن", "output": p0
+        })
 
     for step in range(start_step, max_steps):
         console.print(f"\n[bold magenta]━━━ المرحلة {step + 1} من {max_steps} ({target}) ━━━[/bold magenta]")
@@ -593,7 +606,12 @@ def run_audit_for_target(target, tools_db, intensity, rate_limit, engine, folder
         })
 
     final_summary = generate_developer_report(target, steps_log, engine) if steps_log else "لم يتم تنفيذ أي أوامر فحص."
-    save_report_to_desktop(target, steps_log, final_summary, folder_name)
+    md_p = save_report_to_desktop(target, steps_log, final_summary, folder_name)
+    try:
+        hp = generate_html_report(target, steps_log, final_summary, md_p)
+        console.print(f"[bold cyan]✔ تقرير HTML: {hp}[/bold cyan]")
+    except Exception as e:
+        console.print(f"[yellow]HTML Error: {e}[/yellow]")
     if os.path.exists(SESSION_PATH):
         os.remove(SESSION_PATH)
 
@@ -617,6 +635,7 @@ def adapt_command_for_privilege(cmd, priv_mode):
     return cmd
 
 def main():
+    os.environ["AUTOKALI_PRIV_MODE"] = select_privilege_mode()
 
 
 
