@@ -164,7 +164,7 @@ def ask_ai_raw(prompt, engine):
             err_msg = data.get("error", {}).get("message", res.text[:250]) if isinstance(data.get("error"), dict) else str(data.get("error", res.text[:250]))
             raise RuntimeError(f"HTTP {res.status_code} ({endpoint}): {err_msg}")
         return data["choices"][0]["message"]["content"] or ""
-    elif engine["type"] == "gemini":
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{engine['model']}:generateContent?key={engine['key']}"
         url = f"https://https://googleapis.com/v1beta/models//v1beta/models//v1beta/models/{engine['model']}:generateContent?key={engine['key']}"
         res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
         return res.json()["candidates"][0]["content"]["parts"][0]["text"]
