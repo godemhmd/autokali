@@ -332,6 +332,14 @@ def decide_next_step(tools_db, target, history, executed_cmds, intensity, rate_l
     }
 
 def generate_developer_report(target, steps_log, engine):
+    all_outputs = "\n".join(s.get("output", "") for s in steps_log)
+    if ("0 hosts up" in all_outputs or "1000 filtered tcp ports" in all_outputs) and "/tcp" not in all_outputs:
+        return (
+            f"### ملخص نتيجة التدقيق للهدف: `{target}`\n\n"
+            "- **حالة الاتصال والمنافذ:** الهدف غير مستجيب (`0 hosts up`) أو جميع المنافذ المفحوصة مغلقة/مفلترة بالكامل بالجدار الناري.\n"
+            "- **النتيجة الأمنية:** لم يتم رصد أي خدمات مكشوفة أو ثغرات قابلة للاستغلال على هذا النطاق.\n"
+            "- **توصية التحقق:** تأكد من كتابة اسم النطاق الفرعي النشط كاملاً (مثل `https://vulnweb.com`)."
+        )
     console.print("\n[bold cyan]📝 جاري صياغة التقرير الاستشاري المفصل للمبرمجين وتحليل مسارات الاختراق...[/bold cyan]")
     steps_digest = ""
     for idx, s in enumerate(steps_log, 1):
