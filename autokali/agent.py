@@ -1,3 +1,4 @@
+import glob
 import sys
 import shutil
 import re, os, json, subprocess, requests, pyfiglet
@@ -259,7 +260,7 @@ def get_nuclei_templates_dir():
         "/root/.local/nuclei-templates",
         "/usr/share/nuclei-templates",
         "/opt/nuclei-templates"
-    ]
+    ] + glob.glob("/home/*/.local/nuclei-templates") + glob.glob("/home/*/nuclei-templates")
     sudo_user = os.environ.get("SUDO_USER")
     if sudo_user:
         candidates.insert(0, os.path.join("/home", sudo_user, ".local", "nuclei-templates"))
@@ -348,7 +349,16 @@ def decide_next_step(tools_db, planner: PlannerValidator, history, executed_cmds
     if chosen_cat not in categories_map:
         chosen_cat = sorted(categories_map.keys())[0]
 
-    cat_tools = [t for t in categories_map[chosen_cat] if t not in used_tools][:25]
+    supported_tools = {"nmap", "whatweb", "nikto", "gobuster", "nuclei", "searchsploit", "sqlmap", "sslscan", "enum4linux"}
+    dir_done = any(t in used_tools for t in ["gobuster", "ffuf", "dirb"])
+    has_params = ("?" in poc_url and "=" in poc_url)
+    cat_tools = [
+        t for t in categories_map[chosen_cat]
+        if t in supported_tools
+        and t not in used_tools
+        and not (dir_done and t == "gobuster")
+        and not (t == "sqlmap" and not has_params)
+    ]
     if not cat_tools:
         return {"done": True}
 
