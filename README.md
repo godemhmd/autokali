@@ -13,9 +13,9 @@
 1. **Planner & Validator (`planner.py`):** التحقق من صحة المدخلات، تصنيف الهدف (`LOCAL_IP`, `PUBLIC_IP`, `DOMAIN`, `URL`)، وفحص صلاحيات التشغيل مسبقاً.
 2. **OSINT & Recon:** بصمة الهدف (IP، Reverse DNS، ASN/ISP، كشف WAF عبر `wafw00f`).
 3. **Execution Worker (`worker.py`):** تشغيل المهام في بيئة معزولة (`/tmp`) مع إدارة الحدود الزمنية وتصنيف حالات الخروج (`SUCCESS`, `TIMEOUT`, `PERMISSION_DENIED`, `EXECUTION_ERROR`).
-4. **Evidence Collector (`evidence.py`):** حفظ المخرجات الأصلية في `raw_evidence/` مع الطابع الزمني ورمز الخروج لضمان الشفافية.
+4. **Evidence Collector (`evidence.py`):** تجميع المخرجات الأصلية مع الطابع الزمني ورمز الخروج ومنطق تفكير الوكيل لكل خطوة.
 5. **Auditor / Sanity Checker (`auditor.py`):** مطابقة النتائج مع المخرجات الخام واستبعاد الادعاءات غير المدعومة بدليل.
-6. **Reporter & Remediation (`reporter.py`):** إصدار تقرير بصيغة **Markdown (`FINAL_AUDIT_REPORT.md`)** يشمل النتائج المؤكدة، سجل الأخطاء، ودليل الإصلاح.
+6. **Reporter & Remediation (`reporter.py`):** إصدار تقرير موحد ومنظم بصيغة **Markdown (`AutoKali_Report_<target>.md`)** يشمل النتائج المؤكدة، أوامر الاستغلال الآمن، دليل الإصلاح، والمخرجات الخام.
 
 ---
 
