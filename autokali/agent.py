@@ -165,7 +165,6 @@ def ask_ai_raw(prompt, engine):
             raise RuntimeError(f"HTTP {res.status_code} ({endpoint}): {err_msg}")
         return data["choices"][0]["message"]["content"] or ""
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{engine['model']}:generateContent?key={engine['key']}"
-        url = f"https://https://googleapis.com/v1beta/models//v1beta/models//v1beta/models/{engine['model']}:generateContent?key={engine['key']}"
         res = requests.post(url, json={"contents": [{"parts": [{"text": prompt}]}]}, timeout=60)
         return res.json()["candidates"][0]["content"]["parts"][0]["text"]
     else:
