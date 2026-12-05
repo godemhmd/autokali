@@ -104,6 +104,22 @@ def select_privilege_mode():
         os.execvp("sudo", ["sudo", "-E", sys.executable, "-m", "autokali.agent"])
     return "root" if (p_choice == "2" or is_root) else "user"
 
+def _prompt_and_confirm_key(label, current_key, color="green"):
+    while True:
+        if current_key:
+            console.print(f"[bold {color}]المفتاح الحالي:[/bold {color}] {_mask_key(current_key)}")
+            act = Prompt.ask("اختر: [1] المتابعة بالمفتاح المحفوظ / [2] استبدال المفتاح", choices=["1", "2"], default="1")
+            if act == "1":
+                return current_key
+        new_key = Prompt.ask(f"[bold {color}]أدخل {label}[/bold {color}]").strip()
+        if not new_key:
+            console.print("[bold red]✘ المفتاح فارغ، يرجى المحاولة مجدداً.[/bold red]")
+            continue
+        if Confirm.ask(f"تم إدخال ({_mask_key(new_key)}). هل تؤكد حفظ هذا المفتاح؟", default=True):
+            return new_key
+        console.print("[yellow]تم إلغاء الحفظ، أعد إدخال المفتاح.[/yellow]")
+        current_key = ""
+
 def configure_ai_engine():
     config = load_json(CONFIG_PATH, {})
     console.print("\n[bold yellow]━━━ اختيار محرك الذكاء الاصطناعي (6 محركات مدعومة) ━━━[/bold yellow]")
