@@ -331,7 +331,7 @@ def decide_next_step(tools_db, planner: PlannerValidator, history, executed_cmds
         "ffuf": f"ffuf -u {t_url}/FUZZ -w /usr/share/wordlists/dirb/common.txt -mc 200,301,403 -s",
         "sslscan": f"sslscan --no-colour {clean_host}",
         "enum4linux": f"enum4linux -a {clean_host}",
-        "nuclei": f"nuclei -u {t_url} -silent",
+        "nuclei": f"nuclei -u {t_url} -severity low,medium,high,critical -silent",
         "searchsploit": f"searchsploit {next((m.group(1) for m in [re.search(r'(Apache/[0-9.]+|nginx/[0-9.]+|PHP/[0-9.]+|OpenSSH[_ ][0-9.]+|Microsoft-IIS/[0-9.]+)', history, re.IGNORECASE)] if m), 'Apache 2.4').replace('/', ' ')}",
         "sqlmap": f"sqlmap -u {poc_url} --crawl=2 --forms --batch --level=3 --risk=2 --current-user --is-dba --dbs"
     }

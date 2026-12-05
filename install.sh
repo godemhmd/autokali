@@ -34,3 +34,6 @@ echo "=========================================="
 
 # Install Nuclei Core Vulnerability Scanner
 sudo apt-get install -y nuclei || true
+
+echo "[*] جاري تحديث قوالب Nuclei للثغرات..."
+nuclei -update-templates -silent 2>/dev/null || true
